@@ -12,17 +12,20 @@
 - [x] Create `docs/TECH_CHOICES.md` (Express + TypeScript + MongoDB + Mongoose + BetterAuth).
 
 ### Current verified milestone
-- [x] `npm run dev` starts the server.
 - [x] `.env` is loaded successfully (env injected from `.env`).
 - [x] MongoDB Atlas connects successfully through Mongoose.
-- [x] `GET /api/health` works and can be tested with Postman.
+- [x] `GET /api/health` worked with Postman before BetterAuth credential checks were added.
+- [x] `npm run typecheck` and `npm run build` pass after BetterAuth + Google provider code.
+- [x] `npm run typecheck` and `npm run build` pass after custom JWT + role middleware code.
+- [ ] Fill real `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `JWT_SECRET` in `.env` before the next runtime test.
+- [ ] Runtime-test Gmail login in a browser after env values are filled.
 
 ---
 
 ## Phase 1 — Project Foundation
 - [x] Initialize project structure for modular Express + TS.
   - [x] Create `src/` base folders used so far: `config/`, `middlewares/`, `utils/`.
-  - [ ] Create `src/modules/` and `src/types/` when the first module/auth types are added.
+  - [x] Create `src/modules/` (user model added); `src/types/` still pending.
   - [x] Add `src/app.ts` (Express app setup) and `src/server.ts` (bootstrap).
 - [x] Install runtime dependencies.
   - [x] `express mongoose mongodb better-auth dotenv cors jsonwebtoken zod sslcommerz-lts @google/genai`
@@ -56,22 +59,33 @@
 - [ ] Verify 404/error response format in Postman.
 
 ## Phase 3 — Auth Foundation (BetterAuth + JWT + RBAC)
-- [ ] Configure BetterAuth with MongoDB adapter.
-  - [ ] Add `additionalFields`: `role`, `phone`, `district`, `address`, `farmName`, `isVerified`.
-  - [ ] Defaults: `role='user'`, `isVerified=false`.
-  - [ ] Add trusted origins from env (local + production client).
-- [ ] Mount BetterAuth handler in Express (per BetterAuth Express integration).
-- [ ] Define auth contract for protected API routes.
-  - [ ] Confirm how JWT/token is obtained by client after login.
-  - [ ] Implement `verifyToken` middleware (reads `Authorization: Bearer <token>`).
-  - [ ] On missing/invalid token return `401 Unauthorized`.
-- [ ] Implement role middlewares.
-  - [ ] `verifyUser` (role `user`).
-  - [ ] `verifyOperator` (role `operator`; checks `isVerified` where required).
-  - [ ] `verifyAdmin` (role `admin`).
-  - [ ] Wrong role/verification => `403 Forbidden`.
-- [ ] Ensure role safety rule: registration role can only be `user` or `operator` (server-side).
-- [ ] Add user model/access strategy for BetterAuth `user` collection (for role/verification/profile queries).
+- [x] Decide auth placement: BetterAuth runs on the **backend**; frontend will use BetterAuth client only.
+- [x] Configure BetterAuth with MongoDB adapter.
+  - [x] Add `additionalFields`: `role`, `phone`, `district`, `address`, `farmName`, `isVerified`.
+  - [x] Defaults: `role='user'`, `isVerified=false`.
+  - [x] Add trusted origins from env (local + production client).
+  - [x] Enable email/password auth.
+  - [x] Add Google social provider config using env credentials.
+- [x] Mount BetterAuth handler in Express at `/api/auth/*splat`.
+  - [x] Inline mount replaced by dedicated `src/modules/auth/auth.route.ts`.
+- [x] Add `src/config/betterAuth.ts`.
+- [x] Add `src/modules/user/user.model.ts` mapped to BetterAuth `user` collection.
+- [x] Add Google env placeholders to `.env` and `.env.example`.
+- [x] Add Google env keys to `src/config/env.ts`.
+- [x] Define auth contract for protected API routes.
+  - [x] Use a custom app JWT signed with `JWT_SECRET`, obtained from `GET /api/auth-token` after BetterAuth login.
+  - [x] Implement `verifyToken` middleware (reads `Authorization: Bearer <token>`).
+  - [x] On missing/invalid token return `401 Unauthorized`.
+  - [x] Add temporary protected route `GET /api/auth/me-test`.
+- [x] Implement role middlewares.
+  - [x] `verifyUser` (role `user`).
+  - [x] `verifyOperator` (role `operator`).
+  - [x] `verifyVerifiedOperator` (role `operator` + `isVerified=true`) for batch create/update.
+  - [x] `verifyAdmin` (role `admin`).
+  - [x] Wrong role/verification returns `403 Forbidden`.
+- [x] Add `src/types/express.d.ts` for `req.user` typing.
+- [x] Ensure server-side role normalization: anything except `operator` is stored as `user`; admin cannot self-register.
+- [ ] Verify Gmail login runtime in browser after real env values are filled.
 - [ ] Verify: protected route rejects no token (401) and wrong role (403).
 
 ## Phase 4 — User/Profile/Admin User Management

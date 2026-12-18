@@ -1,10 +1,9 @@
 import cors from "cors";
 import express, { Application, Request, Response } from "express";
-import { toNodeHandler } from "better-auth/node";
-import { auth } from "./config/betterAuth.js";
 import { env } from "./config/env.js";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 import { notFound } from "./middlewares/notFound.js";
+import authRoutes from "./modules/auth/auth.route.js";
 import AppError from "./utils/AppError.js";
 
 const app: Application = express();
@@ -26,8 +25,8 @@ app.use(
   })
 );
 
-// BetterAuth routes
-app.all("/api/auth/*splat", toNodeHandler(auth));
+// Auth routes stay before express.json() because BetterAuth reads the raw request stream.
+app.use(authRoutes);
 
 app.use(express.json());
 

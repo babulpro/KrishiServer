@@ -11,6 +11,14 @@ if (!env.BETTER_AUTH_SECRET) {
   throw new Error("BETTER_AUTH_SECRET is missing in environment variables");
 }
 
+if (!env.GOOGLE_CLIENT_ID) {
+  throw new Error("GOOGLE_CLIENT_ID is missing in environment variables");
+}
+
+if (!env.GOOGLE_CLIENT_SECRET) {
+  throw new Error("GOOGLE_CLIENT_SECRET is missing in environment variables");
+}
+
 export const authMongoClient = new MongoClient(env.MONGODB_URI);
 
 const db = authMongoClient.db();
@@ -30,6 +38,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
+  },
+
+  socialProviders: {
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
   },
 
   user: {

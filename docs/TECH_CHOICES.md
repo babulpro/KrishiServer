@@ -6,17 +6,17 @@
 |---|---|---|---|
 | Runtime | **Node.js (LTS)** | Use | Stable runtime for Express/Mongo ecosystem. |
 | Language | **TypeScript** | Use | User is experienced; spec allows TS; safer refactors for modular backend. |
-| Framework | **Express.js (v4)** | Use | Required by spec; stable, simple, matches course pattern. |
+| Framework | **Express.js (v5)** | Use | Required by spec; stable, simple, matches course pattern. |
 | Database | **MongoDB** | Use | Required by spec; fits document snapshots/aggregation. |
 | ODM | **Mongoose** | Use | Required by spec; schema validation, models, aggregation, atomic updates (`findOneAndUpdate`) for no-oversell. |
 | ORM (Prisma) | **Not used** | Skip | Good tool, but not required; adds friction with MongoDB/aggregation and conflicts with Mongoose-based spec. |
-| Auth | **BetterAuth** (MongoDB adapter) | Use | Required by spec; handles auth/session/user storage. Add required `additionalFields`. |
-| API Auth Guard (challenge) | **JWT verification middleware** (`jsonwebtoken`) | Use | Spec/challenge requires `verifyToken` + role middlewares on protected Express routes. Token source/format must be aligned with BetterAuth flow during implementation. |
+| Auth | **BetterAuth on the backend** (MongoDB adapter) | Use | Required by spec; runs in Express, handles auth/session/user storage and Google OAuth. Frontend only calls BetterAuth endpoints; secrets stay server-side. |
+| API Auth Guard (challenge) | **Custom app JWT + `jsonwebtoken` middleware** | Use | BetterAuth owns login/session; `GET /api/auth-token` signs a server JWT with `JWT_SECRET`. Protected routes use `verifyToken` + role middlewares. |
 | Env config | **dotenv** | Use | Load `.env` secrets (Mongo, BetterAuth, JWT, SSLCommerz, Gemini). |
 | Validation | **zod** | Use | Runtime request/env validation with strong TS types. |
 | Payment | **SSLCommerz (sandbox)** + `sslcommerz-lts` | Use | Required by spec; `sslcommerz-lts` simplifies init/validation flow (can fall back to direct HTTP if needed). |
 | AI | **Google Gemini** via `@google/genai` | Use | Required by spec; server-only AI module. |
-| HTTP security/middleware | **cors**, **helmet** | Use | CORS allowlist for deployed frontend; basic secure headers. |
+| HTTP security/middleware | **cors** only | Use | CORS allowlist for deployed frontend. `helmet` was intentionally removed to keep the server simple. |
 | Logging (dev) | **morgan** | Optional | Simple request logs during development. |
 | Password hashing | **Not added directly** | Skip | BetterAuth handles auth credentials. |
 
@@ -31,7 +31,6 @@
 - `mongodb` — MongoDB driver (used by BetterAuth MongoDB adapter / direct DB access when needed).
 - `dotenv` — load environment variables.
 - `cors` — CORS allowlist for local/deployed frontend.
-- `helmet` — secure HTTP headers.
 - `jsonwebtoken` — JWT verification for `verifyToken` middleware.
 - `zod` — schema validation (request/env).
 - `sslcommerz-lts` — SSLCommerz sandbox payment init/validation.
@@ -60,6 +59,7 @@ src/
   config/                # env, db, better-auth, sslcommerz, gemini
   middlewares/           # verifyToken, verifyUser/Operator/Admin, error, validate
   modules/
+    auth/                # BetterAuth route + app JWT service/controller
     crop/                # route, controller, service, model
     batch/
     order/
@@ -88,6 +88,10 @@ MONGODB_URI=
 BETTER_AUTH_SECRET=
 BETTER_AUTH_URL=http://localhost:5000
 
+# Google OAuth
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
 # JWT (Express middleware)
 JWT_SECRET=
 JWT_EXPIRES_IN=7d
@@ -110,7 +114,10 @@ GEMINI_API_KEY=
 
 ## 5. Key Technical Decisions / Notes
 
-- **Mongoose over native driver:** use Mongoose for app models; native `mongodb` driver may still be present for BetterAuth adapter.
+- **BetterAuth placement:** BetterAuth runs on the Express backend; the Next.js frontend uses only the BetterAuth client. Google client secret and BetterAuth secret never go to the client.
+- **BetterAuth route:** mounted through `src/modules/auth/auth.route.ts` at `/api/auth/*splat`; specific app routes are declared before the wildcard.
+- **Custom app JWT:** `GET /api/auth-token` reads the BetterAuth session and signs a JWT with `JWT_SECRET`; `verifyToken` attaches `req.user` from that token.
+- **Mongoose over native driver:** use Mongoose for app models; native `mongodb` driver is used by BetterAuth adapter.
 - **Mongoose over Prisma:** Prisma is viable in general, but Mongoose is the better fit here due to spec requirement, Mongo aggregation needs, and atomic stock updates.
 - **Validation at boundary:** validate request body/query/params with Zod before service logic.
 - **Business rules on server:** totals, role checks, ownership, status transitions, and payment verification never trusted from client.
