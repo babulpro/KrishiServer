@@ -1,0 +1,12 @@
+{
+  "name": "krishi-server",
+  "version": "1.0.2",
+  "description": "server for the krishi bazar",
+  "license": "ISC",
+  "author": "Babul Hossain",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
