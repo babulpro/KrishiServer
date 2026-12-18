@@ -1,5 +1,7 @@
 import cors from "cors";
 import express, { Application, Request, Response } from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./config/betterAuth.js";
 import { env } from "./config/env.js";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 import { notFound } from "./middlewares/notFound.js";
@@ -11,7 +13,6 @@ const allowedOrigins = env.CLIENT_URL.split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-// Middlewares
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -25,9 +26,11 @@ app.use(
   })
 );
 
+// BetterAuth routes
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
 app.use(express.json());
 
-// Health check
 app.get("/api/health", (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,
@@ -35,7 +38,6 @@ app.get("/api/health", (_req: Request, res: Response) => {
   });
 });
 
-// 404 + error handler
 app.use(notFound);
 app.use(globalErrorHandler);
 

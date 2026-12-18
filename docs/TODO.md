@@ -11,38 +11,49 @@
 - [x] Create `docs/REQUIREMENT_ANALYSIS.md`.
 - [x] Create `docs/TECH_CHOICES.md` (Express + TypeScript + MongoDB + Mongoose + BetterAuth).
 
+### Current verified milestone
+- [x] `npm run dev` starts the server.
+- [x] `.env` is loaded successfully (env injected from `.env`).
+- [x] MongoDB Atlas connects successfully through Mongoose.
+- [x] `GET /api/health` works and can be tested with Postman.
+
 ---
 
 ## Phase 1 — Project Foundation
-- [ ] Initialize project structure for modular Express + TS.
-  - [ ] Create `src/` base folders: `config/`, `middlewares/`, `modules/`, `utils/`, `types/` (if needed).
-  - [ ] Add `src/app.ts` (Express app setup) and `src/server.ts` (bootstrap).
-- [ ] Install runtime dependencies.
-  - [ ] `express mongoose mongodb better-auth dotenv cors helmet jsonwebtoken zod sslcommerz-lts @google/genai`
-- [ ] Install dev dependencies.
-  - [ ] `typescript tsx @types/node @types/express @types/cors @types/jsonwebtoken`
-  - [ ] (Optional) `morgan @types/morgan`
-- [ ] Add TypeScript config (`tsconfig.json`) for Node/ESM backend.
-- [ ] Add scripts in `package.json`.
-  - [ ] `dev` (tsx watch), `build` (tsc), `start` (node dist), `typecheck`.
-- [ ] Add `.gitignore` (node_modules, dist, .env, logs).
-- [ ] Add `.env.example` with all required keys (no secrets).
-- [ ] Verify: server starts and responds on a health route.
+- [x] Initialize project structure for modular Express + TS.
+  - [x] Create `src/` base folders used so far: `config/`, `middlewares/`, `utils/`.
+  - [ ] Create `src/modules/` and `src/types/` when the first module/auth types are added.
+  - [x] Add `src/app.ts` (Express app setup) and `src/server.ts` (bootstrap).
+- [x] Install runtime dependencies.
+  - [x] `express mongoose mongodb better-auth dotenv cors jsonwebtoken zod sslcommerz-lts @google/genai`
+  - [x] `helmet` intentionally not installed/used (kept simple).
+- [x] Install dev dependencies.
+  - [x] `typescript tsx @types/node @types/express @types/cors @types/jsonwebtoken`
+  - [ ] (Optional) `morgan @types/morgan` not installed.
+- [x] Add TypeScript config (`tsconfig.json`) for Node/ESM backend.
+- [x] Add scripts in `package.json`.
+  - [x] `dev` (tsx watch), `build` (tsc), `start` (node dist), `typecheck`.
+- [x] Add `.gitignore` (node_modules, dist, .env, logs).
+- [x] Add `.env.example` with all required keys (no secrets).
+- [x] Add local `.env` with placeholders; real MongoDB Atlas URI added locally by developer.
+- [x] Verify: server starts and responds on a health route.
 
 ## Phase 2 — Config, DB & App Basics
-- [ ] Create env config loader/validator (`src/config/env.ts`) using dotenv + zod.
-- [ ] Create MongoDB connection (`src/config/db.ts`) with Mongoose.
-- [ ] Add base Express middlewares in `app.ts`.
-  - [ ] `express.json()`, `cors()` (allowlist from env), `helmet()`.
-  - [ ] Request logger in dev (optional).
-- [ ] Add health/root route (`GET /` or `GET /api/health`).
-- [ ] Add global not-found middleware (404 JSON).
-- [ ] Add global error handler middleware (consistent error response).
-- [ ] Add utility helpers.
-  - [ ] `catchAsync` / async handler.
-  - [ ] `AppError` (statusCode + message).
-  - [ ] `sendResponse` helper (optional, consistent API shape).
-- [ ] Verify: DB connects, health route works, 404/error format works.
+- [x] Create env config loader/validator (`src/config/env.ts`) using dotenv + zod.
+- [x] Create MongoDB connection (`src/config/db.ts`) with Mongoose.
+- [x] Add base Express middlewares in `app.ts`.
+  - [x] `express.json()`, `cors()` allowlist from env.
+  - [x] `helmet()` intentionally not used.
+  - [ ] Request logger in dev (optional, not added).
+- [x] Add health/root route (`GET /api/health`).
+- [x] Add global not-found middleware (404 JSON).
+- [x] Add global error handler middleware (consistent error response).
+- [x] Add utility helpers.
+  - [x] `catchAsync` / async handler.
+  - [x] `AppError` (statusCode + message).
+  - [x] `sendResponse` helper (optional, consistent API shape).
+- [x] Verify: DB connects and health route works via `npm run dev` + Postman.
+- [ ] Verify 404/error response format in Postman.
 
 ## Phase 3 — Auth Foundation (BetterAuth + JWT + RBAC)
 - [ ] Configure BetterAuth with MongoDB adapter.
@@ -225,5 +236,5 @@
 - [ ] No overselling (atomic conditional stock decrement).
 - [ ] AI uses Gemini on server only with DB context.
 - [ ] Aggregation used for operator/admin stats.
-- [ ] All secrets in `.env`; `.env.example` provided.
+- [x] Secrets are kept in `.env`; `.env.example` provided (actual values filled as modules are implemented).
 - [ ] Deployed server stable (CORS/callback URLs configured).

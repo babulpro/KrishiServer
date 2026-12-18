@@ -1,0 +1,74 @@
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { MongoClient } from "mongodb";
+import { env } from "./env.js";
+
+if (!env.MONGODB_URI) {
+  throw new Error("MONGODB_URI is missing in environment variables");
+}
+
+if (!env.BETTER_AUTH_SECRET) {
+  throw new Error("BETTER_AUTH_SECRET is missing in environment variables");
+}
+
+export const authMongoClient = new MongoClient(env.MONGODB_URI);
+
+const db = authMongoClient.db();
+
+export const auth = betterAuth({
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL || `http://localhost:${env.PORT}`,
+  trustedOrigins: env.CLIENT_URL.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+
+  database: mongodbAdapter(db, {
+    client: authMongoClient,
+    transaction: false,
+  }),
+
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 6,
+  },
+
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "user",
+        input: true,
+        transform: {
+          input: (value) => (value === "operator" ? "operator" : "user"),
+        },
+      },
+      phone: {
+        type: "string",
+        required: false,
+      },
+      district: {
+        type: "string",
+        required: false,
+      },
+      address: {
+        type: "string",
+        required: false,
+      },
+      farmName: {
+        type: "string",
+        required: false,
+      },
+      isVerified: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
+  },
+});
+
+export const connectAuthDatabase = async (): Promise<void> => {
+  await authMongoClient.connect();
+};
