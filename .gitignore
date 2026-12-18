@@ -6,4 +6,4 @@ dist/
 *.log
 npm-debug.log*
 .DS_Store
-Thums.db
+Thumbs.db
