@@ -99,17 +99,16 @@
 - [ ] Verify in Postman: profile read/update works; admin can verify operator; non-admin blocked.
 
 ## Phase 5 — Crop Module (`modules/crop`)
-- [ ] Create crop model (`crops`).
-  - [ ] Fields: name(unique), category(enum), image, season, description, isActive(default true), createdAt.
-  - [ ] Category enum: `Fruit | Vegetable | Rice & Grain | Fish | Honey & Dairy | Spice`.
-- [ ] Create crop routes/controller/service.
-- [ ] Public: `GET /api/crops` (active crops; support optional filters if needed).
-- [ ] Admin: `POST /api/crops` create crop.
-- [ ] Admin: `PATCH /api/crops/:id` update crop.
-- [ ] Admin: `DELETE /api/crops/:id` delete crop only if no batch uses it.
-  - [ ] If used by batch, return clear error; suggest deactivate.
-- [ ] Admin: activate/deactivate crop (`isActive` toggle via patch).
-- [ ] Verify: CRUD works, unique name enforced, used crop cannot be deleted.
+- [x] Create crop model (`crops`).
+  - [x] Fields: name(unique), category(enum), image, season, description, isActive(default true), timestamps.
+  - [x] Category enum: `Fruit | Vegetable | Rice & Grain | Fish | Honey & Dairy | Spice`.
+- [x] Create crop routes/controller/service/validation.
+- [x] Public: `GET /api/crops` (active crops by default; supports `category` and `isActive` query).
+- [x] Admin: `POST /api/crops` create crop.
+- [x] Admin: `PATCH /api/crops/:id` update crop.
+- [x] Admin: `DELETE /api/crops/:id` soft-deactivates crop (`isActive:false`) to keep batch/order refs safe.
+- [x] Admin: activate/deactivate crop via `PATCH /api/crops/:id` (`isActive`).
+- [ ] Verify in Postman: public can list crops; only admin can mutate; duplicate name returns 409.
 
 ## Phase 6 — Batch Module (`modules/batch`)
 - [ ] Create batch model (`batches`) with required fields and enums.
