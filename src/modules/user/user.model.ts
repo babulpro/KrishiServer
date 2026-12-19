@@ -1,4 +1,4 @@
-import { model, models, Schema } from "mongoose";
+import mongoose from "mongoose";
 
 export type UserRole = "user" | "operator" | "admin";
 
@@ -19,7 +19,7 @@ export interface IUser {
   updatedAt?: Date;
 }
 
-const userSchema = new Schema<IUser>(
+const userSchema = new mongoose.Schema<IUser>(
   {
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
@@ -43,4 +43,6 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-export const User = models.User || model<IUser>("User", userSchema);
+export const User =
+  (mongoose.models.User as mongoose.Model<IUser>) ||
+  mongoose.model<IUser>("User", userSchema);

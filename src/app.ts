@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 import { notFound } from "./middlewares/notFound.js";
 import authRoutes from "./modules/auth/auth.route.js";
+import userRoutes from "./modules/user/user.route.js";
 import AppError from "./utils/AppError.js";
 
 const app: Application = express();
@@ -29,6 +30,8 @@ app.use(
 app.use(authRoutes);
 
 app.use(express.json());
+
+app.use("/api/users", userRoutes);
 
 app.get("/api/health", (_req: Request, res: Response) => {
   res.status(200).json({

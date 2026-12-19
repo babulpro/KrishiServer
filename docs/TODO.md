@@ -89,14 +89,14 @@
 - [ ] Verify: protected route rejects no token (401) and wrong role (403).
 
 ## Phase 4 — User/Profile/Admin User Management
-- [ ] Create user module (route/controller/service) for app-specific user endpoints.
-- [ ] `GET /api/users/me` (or profile endpoint) — return logged-in user profile.
-- [ ] `PATCH /api/users/me` — update profile (name, image, phone, district, address; operator can update farmName).
-  - [ ] Email and role must remain read-only.
+- [x] Create user module (route/controller/service/validation) for app-specific user endpoints.
+- [x] `GET /api/users/me` — returns logged-in user profile by token email.
+- [x] `PATCH /api/users/me` — updates profile (name, image, phone, district, address, farmName).
+  - [x] Email and role are not updatable (strict schema blocks unknown fields).
+  - [x] Ownership uses `req.user.email` from token (never body/query email).
 - [ ] Admin: `GET /api/admin/users` — list users (support role filter).
 - [ ] Admin: `PATCH /api/admin/users/:id/verify` — verify/unverify operator.
-- [ ] Ensure ownership uses `req.user.email` from token (never body/query email).
-- [ ] Verify: profile update works; admin can verify operator; non-admin blocked.
+- [ ] Verify in Postman: profile read/update works; admin can verify operator; non-admin blocked.
 
 ## Phase 5 — Crop Module (`modules/crop`)
 - [ ] Create crop model (`crops`).
