@@ -17,6 +17,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.15.29",
     "better-auth": "^1.7.30",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -25,11 +26,10 @@
     "mongodb": "^7.10.1",
     "mongoose": "^9.13.6",
     "stripe": "^20.4.1",
+    "typescript": "^5.9.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "tsx": "^4.23.16"
   }
 }
