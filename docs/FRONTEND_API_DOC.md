@@ -1,0 +1,757 @@
+# KrishiHaat Backend — Frontend API Documentation
+
+This document is the frontend integration reference for the deployed KrishiHaat backend.
+
+## 1) Base URLs
+
+- **Production backend:** `https://krishi-server.vercel.app`
+- **Production frontend:** `https://krishi-haat-phi.vercel.app`
+- **Local backend:** `http://localhost:5000`
+
+Use the production backend URL from the frontend:
+
+```js
+const API_BASE = "https://krishi-server.vercel.app";
+```
+
+---
+
+## 2) Auth Model (Important)
+
+This backend uses **two auth layers**:
+
+### A. BetterAuth session (cookie-based)
+Used for sign up / sign in / social login / session / sign out.
+
+- BetterAuth routes are mounted at: `/api/auth/*`
+- BetterAuth manages session cookies.
+- Frontend requests to BetterAuth auth/session endpoints should include credentials (`credentials: "include"`).
+
+### B. App JWT (Bearer token)
+Used for protected business APIs (users/crops/batches/orders/payments/admin/ai).
+
+Flow:
+1. User logs in via BetterAuth (`/api/auth/*`).
+2. Frontend calls `GET /api/auth-token` (with BetterAuth session cookie).
+3. Backend returns `{ data: { token } }`.
+4. Frontend sends token on protected API calls:
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+### Role-based access
+Roles: `user`, `operator`, `admin`
+
+- `user`: normal buyer/customer (default)
+- `operator`: farm operator (must be verified by admin for batch create/manage actions)
+- `admin`: manages crops/users/batches/payments
+
+> Admin cannot self-register as admin. Admin role is assigned manually in DB.
+
+---
+
+## 3) CORS / Cookies / Frontend Setup
+
+Backend CORS uses `CLIENT_URL` env var.
+
+Current production frontend should be allowed:
+- `CLIENT_URL=https://krishi-haat-phi.vercel.app`
+
+For browser auth cookie flows (BetterAuth), use:
+- `fetch(..., { credentials: "include" })`
+- Axios: `withCredentials: true`
+
+For protected API calls, also send:
+- `Authorization: Bearer <token>`
+
+### Google login (OAuth)
+Google OAuth is handled by BetterAuth on backend.
+- Backend callback URL (Google Console): `https://krishi-server.vercel.app/api/auth/callback/google`
+- Frontend origin must be allowed in backend `CLIENT_URL` and Google OAuth console origins.
+
+---
+
+## 4) Common Response Format
+
+Most app APIs return:
+
+```json
+{
+  "success": true,
+  "message": "...",
+  "data": { }
+}
+```
+
+Errors usually return:
+
+```json
+{
+  "success": false,
+  "message": "..."
+}
+```
+
+Validation errors (Zod) may include:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": [ ... ]
+}
+```
+
+Auth/permission errors:
+- `401` = missing/invalid token or no active session
+- `403` = authenticated but not allowed (wrong role / unverified operator / CORS origin)
+
+---
+
+## 5) Data Enums / Shapes (Frontend Reference)
+
+### Crop categories (`category`)
+`"Fruit" | "Vegetable" | "Rice & Grain" | "Fish" | "Honey & Dairy" | "Spice"`
+
+### Batch status (`status`)
+`"open" | "dispatched" | "delivered" | "cancelled"`
+
+### Order status (`status`)
+`"pending" | "confirmed" | "dispatched" | "delivered" | "failed" | "cancelled"`
+
+### Order payment status (`paymentStatus`)
+`"unpaid" | "paid" | "refund_pending"`
+
+### Payment record status (`status`)
+`"INIT" | "PAID" | "FAILED" | "CANCELLED" | "REFUND_PENDING"`
+
+---
+
+## 6) Endpoint Reference (Postman-style)
+
+> Unless noted, endpoints are under `https://krishi-server.vercel.app`
+
+## 6.1 Health
+
+### GET `/api/health`
+- **Auth:** none
+- **Response 200**
+```json
+{
+  "success": true,
+  "message": "KrishiHaat server is running"
+}
+```
+
+---
+
+## 6.2 Auth (BetterAuth + App JWT)
+
+### A) BetterAuth managed routes
+**Base:** `/api/auth/*` (BetterAuth handler)
+
+Common endpoints used by frontend (BetterAuth default behavior):
+- `POST /api/auth/sign-up/email`
+- `POST /api/auth/sign-in/email`
+- `POST /api/auth/sign-in/social`
+- `GET /api/auth/get-session`
+- `POST /api/auth/sign-out`
+- `GET /api/auth/callback/google` (OAuth callback; browser redirect flow)
+
+#### Example: Sign up (email/password)
+`POST /api/auth/sign-up/email`
+
+```json
+{
+  "name": "Babul Hossain",
+  "email": "babul@example.com",
+  "password": "Pass@1234",
+  "phone": "01700000000",
+  "district": "Rajshahi",
+  "address": "Some address",
+  "farmName": "Green Farm",
+  "role": "operator"
+}
+```
+
+Notes:
+- `role` is normalized server-side:
+  - `"operator"` allowed
+  - anything else becomes `"user"`
+  - `"admin"` cannot be self-registered
+- Extra fields supported by backend config: `phone`, `district`, `address`, `farmName`, `role`, `isVerified`
+
+#### Example: Sign in (email/password)
+`POST /api/auth/sign-in/email`
+
+```json
+{
+  "email": "babul@example.com",
+  "password": "Pass@1234"
+}
+```
+
+#### Example: Social sign-in (Google)
+`POST /api/auth/sign-in/social`
+
+```json
+{
+  "provider": "google",
+  "callbackURL": "https://krishi-haat-phi.vercel.app"
+}
+```
+
+> BetterAuth social flow is redirect-based in browser. For frontend, prefer BetterAuth client SDK or follow BetterAuth redirect response.
+
+### B) App JWT endpoint (custom)
+
+### GET `/api/auth-token`
+- **Auth:** BetterAuth session cookie required
+- **Purpose:** exchange active BetterAuth session for app JWT
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "JWT generated successfully",
+  "data": {
+    "token": "<jwt>"
+  }
+}
+```
+
+**Error 401**
+```json
+{
+  "success": false,
+  "message": "No active session. Please login first."
+}
+```
+
+### GET `/api/auth/me-test`
+- **Auth:** `Bearer JWT`
+- **Purpose:** quick token test
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Token verified successfully",
+  "data": {
+    "user": {
+      "id": "...",
+      "email": "user@example.com",
+      "role": "user"
+    }
+  }
+}
+```
+
+---
+
+## 6.3 User Profile
+
+### GET `/api/users/me`
+- **Auth:** `Bearer JWT`
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Profile retrieved successfully",
+  "data": {
+    "user": {
+      "_id": "...",
+      "name": "...",
+      "email": "...",
+      "role": "user",
+      "phone": "...",
+      "district": "...",
+      "address": "...",
+      "farmName": "...",
+      "isVerified": false
+    }
+  }
+}
+```
+
+### PATCH `/api/users/me`
+- **Auth:** `Bearer JWT`
+- **Body (any subset, at least 1 field)**
+
+```json
+{
+  "name": "Updated Name",
+  "image": "https://example.com/avatar.png",
+  "phone": "01700000000",
+  "district": "Dhaka",
+  "address": "Road 1, Dhaka",
+  "farmName": "My Farm"
+}
+```
+
+**Notes**
+- `role`, `email`, `isVerified` cannot be changed from this endpoint.
+
+---
+
+## 6.4 Crops
+
+### GET `/api/crops`
+- **Auth:** none
+- **Query params (optional):**
+  - `category` = one of crop categories
+  - `isActive` = `true` | `false`
+
+**Example**
+`GET /api/crops?category=Fruit&isActive=true`
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Crops retrieved successfully",
+  "data": {
+    "crops": [
+      {
+        "_id": "...",
+        "name": "Mango",
+        "category": "Fruit",
+        "image": "https://...",
+        "season": "Summer",
+        "description": "...",
+        "isActive": true
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/crops` (Admin)
+- **Auth:** `Bearer JWT` (admin)
+
+```json
+{
+  "name": "Mango",
+  "category": "Fruit",
+  "image": "https://example.com/mango.jpg",
+  "season": "Summer",
+  "description": "Sweet mango",
+  "isActive": true
+}
+```
+
+### PATCH `/api/crops/:id` (Admin)
+- **Auth:** `Bearer JWT` (admin)
+- **Body:** any subset of create fields
+
+```json
+{
+  "season": "Late Summer",
+  "isActive": true
+}
+```
+
+### DELETE `/api/crops/:id` (Admin)
+- **Auth:** `Bearer JWT` (admin)
+- **Behavior:** soft delete (sets `isActive: false`)
+
+---
+
+## 6.5 Batches (Harvest Listings)
+
+### GET `/api/batches` (Public)
+- **Auth:** none
+- **Query params (optional):**
+  - `search` (matches title/cropName)
+  - `category`
+  - `district`
+  - `sort` = `price-asc` | `price-desc` | `harvest-soonest`
+  - `page` (default 1)
+  - `limit` (default 9, max 50)
+
+**Example**
+`GET /api/batches?search=mango&district=Rajshahi&sort=harvest-soonest&page=1&limit=9`
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Batches retrieved successfully",
+  "data": {
+    "batches": [ /* batch objects */ ],
+    "total": 12,
+    "page": 1,
+    "totalPages": 2
+  }
+}
+```
+
+### GET `/api/batches/:id` (Public)
+- **Auth:** none
+
+### GET `/api/batches/my` (Operator)
+- **Auth:** `Bearer JWT` (role `operator` or `admin`)
+
+### GET `/api/batches/:id/orders` (Operator, owner only)
+- **Auth:** `Bearer JWT` (operator/admin, must own batch)
+- **Returns:** batch, orders, summary
+
+**Response data shape**
+```json
+{
+  "batch": { /* batch */ },
+  "orders": [ /* orders */ ],
+  "summary": {
+    "totalOrders": 3,
+    "totalKgSold": 30,
+    "kgLeft": 70,
+    "paidRevenue": 4500,
+    "orderStatusCounts": {
+      "confirmed": 2,
+      "delivered": 1
+    }
+  }
+}
+```
+
+### POST `/api/batches` (Verified operator)
+- **Auth:** `Bearer JWT` (operator/admin)
+- **Extra rule:** operator must be verified (`isVerified: true`)
+
+```json
+{
+  "cropId": "<cropObjectId>",
+  "title": "Premium Mango Harvest",
+  "pricePerKg": 120,
+  "minOrderKg": 5,
+  "totalKg": 100,
+  "harvestDate": "2026-06-10",
+  "deliveryWindow": "June 12-14",
+  "location": {
+    "district": "Rajshahi",
+    "address": "Bagha, Rajshahi"
+  }
+}
+```
+
+**Notes**
+- `availableKg` is set automatically to `totalKg` on create.
+- `minOrderKg` must be <= `totalKg`.
+
+### PATCH `/api/batches/:id` (Verified operator, owner, open batch only)
+- **Auth:** `Bearer JWT` (verified operator/admin, owner)
+- **Body:** any subset (at least 1 field)
+
+```json
+{
+  "pricePerKg": 130,
+  "totalKg": 120,
+  "deliveryWindow": "June 13-15",
+  "location": {
+    "district": "Rajshahi",
+    "address": "Updated address"
+  }
+}
+```
+
+**Rules**
+- Only `open` batches can be edited.
+- `totalKg` cannot be less than already sold quantity.
+- `availableKg` is recalculated when `totalKg` changes.
+
+### PATCH `/api/batches/:id/status` (Verified operator, owner)
+- **Auth:** `Bearer JWT` (verified operator/admin, owner)
+
+```json
+{
+  "status": "dispatched"
+}
+```
+
+**Allowed status values in request:** `"dispatched" | "delivered" | "cancelled"`
+
+**Allowed transitions**
+- `open -> dispatched` (confirmed orders become `dispatched`)
+- `open -> cancelled` (confirmed orders become `cancelled` + `paymentStatus: refund_pending`)
+- `dispatched -> delivered` (dispatched orders become `delivered`)
+
+All other transitions are rejected.
+
+### DELETE `/api/batches/:id` (Verified operator, owner)
+- **Auth:** `Bearer JWT` (verified operator/admin, owner)
+- **Rule:** only allowed if **no orders exist** for the batch (safe delete to preserve history)
+
+---
+
+## 6.6 Orders (Buyer)
+
+### POST `/api/orders` (Create order + Stripe checkout)
+- **Auth:** `Bearer JWT` (role `user`)
+- **Purpose:** creates pending order and returns Stripe checkout URL
+
+```json
+{
+  "batchId": "<batchObjectId>",
+  "quantityKg": 10,
+  "phone": "01700000000",
+  "address": "Dhaka, Bangladesh"
+}
+```
+
+**Notes**
+- `phone` and `address` are optional in request **if** they already exist in user profile.
+- Server validates:
+  - batch exists and is open
+  - harvest date not passed
+  - quantity >= minOrderKg
+  - quantity <= availableKg
+- Server calculates `totalAmount = quantityKg * pricePerKg`.
+
+**Response 201 (example)**
+```json
+{
+  "success": true,
+  "message": "Order created. Complete payment to confirm.",
+  "data": {
+    "order": {
+      "_id": "...",
+      "batchId": "...",
+      "cropName": "Mango",
+      "batchTitle": "Premium Mango Harvest",
+      "buyerEmail": "buyer@example.com",
+      "quantityKg": 10,
+      "unitPrice": 120,
+      "totalAmount": 1200,
+      "status": "pending",
+      "paymentStatus": "unpaid",
+      "tranId": "KH-...",
+      "stripeSessionId": "cs_..."
+    },
+    "checkoutUrl": "https://checkout.stripe.com/...",
+    "sessionId": "cs_..."
+  }
+}
+```
+
+**Frontend next step:** redirect user to `data.checkoutUrl`.
+
+### GET `/api/orders/my`
+- **Auth:** `Bearer JWT` (role `user`)
+- **Query (optional):** `status=pending|confirmed|dispatched|delivered|failed|cancelled`
+
+**Example**
+`GET /api/orders/my?status=confirmed`
+
+---
+
+## 6.7 Payments (Stripe)
+
+### GET `/api/payments/my` (Buyer)
+- **Auth:** `Bearer JWT` (role `user`)
+- **Query (optional):** `status=INIT|PAID|FAILED|CANCELLED|REFUND_PENDING`
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Payments retrieved successfully",
+  "data": {
+    "payments": [
+      {
+        "_id": "...",
+        "orderId": "...",
+        "tranId": "KH-...",
+        "amount": 1200,
+        "currency": "bdt",
+        "status": "PAID",
+        "stripeSessionId": "cs_...",
+        "buyerEmail": "...",
+        "operatorEmail": "...",
+        "cropName": "Mango"
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/payments/webhook` (Stripe server-to-server)
+- **Auth:** Stripe signature (`stripe-signature` header), not JWT
+- **Body:** raw JSON (Stripe webhook)
+- **Frontend does NOT call this**
+
+Purpose:
+- verifies Stripe signature
+- confirms payment
+- marks order/payment
+- decrements batch stock atomically (no oversell)
+- handles expired/failed/cancelled/idempotent cases
+
+---
+
+## 6.8 Admin
+
+### GET `/api/admin/users`
+- **Auth:** `Bearer JWT` (admin)
+- **Query (optional):** `role=user|operator|admin`
+
+### PATCH `/api/admin/users/:id/verify`
+- **Auth:** `Bearer JWT` (admin)
+- **Purpose:** verify/unverify operator
+
+```json
+{
+  "isVerified": true
+}
+```
+
+**Notes**
+- Only users with role `operator` can be verified/unverified.
+
+### GET `/api/admin/batches`
+- **Auth:** `Bearer JWT` (admin)
+- **Query (optional):** `status=open|dispatched|delivered|cancelled`
+
+### GET `/api/admin/payments`
+- **Auth:** `Bearer JWT` (admin)
+- **Query (optional):** `status=INIT|PAID|FAILED|CANCELLED|REFUND_PENDING`
+
+**Response data shape**
+```json
+{
+  "payments": [ /* payment records */ ],
+  "summary": {
+    "totalPaidRevenue": 12000,
+    "paidPaymentsCount": 8
+  }
+}
+```
+
+---
+
+## 6.9 AI (Gemini Harvest Assistant)
+
+### POST `/api/ai/harvest-assistant`
+- **Auth:** `Bearer JWT` (role `user`)
+- **Purpose:** ask harvest/batch recommendation questions; uses real open-batch DB data
+
+```json
+{
+  "message": "I need 10 kg mango near Rajshahi this week"
+}
+```
+
+**Response 200 (example shape)**
+```json
+{
+  "success": true,
+  "message": "AI response generated successfully",
+  "data": {
+    "reply": "AI text...",
+    "suggestedBatches": [
+      {
+        "id": "...",
+        "cropName": "Mango",
+        "title": "Premium Mango Harvest",
+        "category": "Fruit",
+        "pricePerKg": 120,
+        "minOrderKg": 5,
+        "availableKg": 90,
+        "harvestDate": "2026-06-10T00:00:00.000Z",
+        "deliveryWindow": "June 12-14",
+        "district": "Rajshahi",
+        "farmName": "Green Farm",
+        "status": "open"
+      }
+    ],
+    "totalOpenBatchesConsidered": 12
+  }
+}
+```
+
+**Notes**
+- `message` is required, max 500 chars.
+- Gemini key is server-side only.
+
+---
+
+## 7) Frontend Integration Flows
+
+## 7.1 Login (email/password) + token setup
+1. `POST /api/auth/sign-in/email` (BetterAuth, `credentials: "include"`)
+2. `GET /api/auth-token` (`credentials: "include"`)
+3. Store JWT (memory/context; or secure storage strategy of your choice)
+4. Call protected APIs with `Authorization: Bearer <token>`
+
+## 7.2 Google login
+1. Start Google sign-in via BetterAuth (`/api/auth/sign-in/social` provider=`google`) or BetterAuth client
+2. After successful callback/session, call `GET /api/auth-token` with credentials
+3. Use JWT for protected APIs
+
+## 7.3 Buyer order flow
+1. Show public batches: `GET /api/batches`
+2. Show batch details: `GET /api/batches/:id`
+3. Place order: `POST /api/orders` (Bearer JWT)
+4. Redirect browser to `checkoutUrl`
+5. After Stripe redirect back to frontend success/cancel page:
+   - show pending/confirmed status by calling `GET /api/orders/my`
+   - webhook (server-side) is the source of truth for confirmation
+
+## 7.4 Operator flow
+1. Login as operator
+2. Admin verifies operator (`isVerified=true`)
+3. Operator creates batches (`POST /api/batches`)
+4. Operator manages own batches (`/api/batches/my`, patch/status/delete)
+5. Operator views batch orders summary (`/api/batches/:id/orders`)
+
+## 7.5 Admin flow
+1. Login as admin
+2. View users / verify operators
+3. Manage crops
+4. Monitor batches and payments
+
+---
+
+## 8) Postman Quick Setup
+
+### Environment variables (suggested)
+- `baseUrl` = `https://krishi-server.vercel.app` (or `http://localhost:5000`)
+- `token` = JWT from `/api/auth-token`
+
+### Common headers
+For JSON APIs:
+```http
+Content-Type: application/json
+```
+
+For protected APIs:
+```http
+Authorization: Bearer {{token}}
+```
+
+### Local BetterAuth cookie testing tip
+- Use `http://localhost:5000` (not `127.0.0.1`) so cookies behave consistently.
+
+---
+
+## 9) Important Frontend Notes / Gotchas
+
+- **Do not call Stripe webhook from frontend.**
+- **Do not trust client-side price totals.** Server calculates totals.
+- **Order confirmation is webhook-driven.** After Stripe checkout, poll/refetch order status.
+- **Batch availability changes after successful payment** (atomic decrement).
+- `POST /api/orders` requires role `user` (buyer). Operator/admin tokens will be rejected by role guard.
+- `POST /api/ai/harvest-assistant` also requires role `user`.
+- Operator batch create/manage endpoints require operator role and (for most actions) verified operator status.
+- Delete batch is blocked when any order exists for that batch (history safety).
+
+---
+
+## 10) Quick Smoke Test URLs
+
+- Health: `GET https://krishi-server.vercel.app/api/health`
+- Public crops: `GET https://krishi-server.vercel.app/api/crops`
+- Public batches: `GET https://krishi-server.vercel.app/api/batches`
+
+These are safe to test from browser/Postman without auth.
