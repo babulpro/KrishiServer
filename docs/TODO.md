@@ -28,7 +28,7 @@
   - [x] Create `src/modules/` (user model added); `src/types/` still pending.
   - [x] Add `src/app.ts` (Express app setup) and `src/server.ts` (bootstrap).
 - [x] Install runtime dependencies.
-  - [x] `express mongoose mongodb better-auth dotenv cors jsonwebtoken zod sslcommerz-lts @google/genai`
+  - [x] `express mongoose mongodb better-auth dotenv cors jsonwebtoken zod Stripe-lts @google/genai`
   - [x] `helmet` intentionally not installed/used (kept simple).
 - [x] Install dev dependencies.
   - [x] `typescript tsx @types/node @types/express @types/cors @types/jsonwebtoken`
@@ -126,61 +126,58 @@
   - [x] Set `status='open'`, `availableKg=totalKg`.
   - [x] Copy crop/operator snapshot fields from DB (not trusted client).
 - [x] Operator: `GET /api/batches/my` list own batches.
-- [ ] Operator: `PATCH /api/batches/:id` edit own batch (only while open).
-  - [ ] `totalKg` cannot go below kg already sold.
-- [ ] Operator: `DELETE /api/batches/:id` delete own batch only if no confirmed orders.
-- [ ] Operator: `PATCH /api/batches/:id/status` status transition.
-  - [ ] `open -> dispatched`: confirmed orders -> `dispatched`.
-  - [ ] `open -> cancelled`: confirmed orders -> `cancelled`, `paymentStatus -> refund_pending`.
-  - [ ] `dispatched -> delivered`: dispatched orders -> `delivered`.
-  - [ ] Reject all other transitions; `delivered/cancelled` final.
-- [ ] Operator: `GET /api/batches/:id/orders` buyer list for own batch.
-  - [ ] Include summary: total orders, total kg sold, kg left, revenue for batch.
+- [x] Operator: `PATCH /api/batches/:id` edit own batch (only while open).
+  - [x] `totalKg` cannot go below kg already sold; `availableKg` recalculated.
+- [x] Operator: `DELETE /api/batches/:id` delete own batch only when no active/paid/refund-pending orders exist.
+- [x] Operator: `PATCH /api/batches/:id/status` status transition.
+  - [x] `open -> dispatched`: confirmed orders -> `dispatched`.
+  - [x] `open -> cancelled`: confirmed orders -> `cancelled`, `paymentStatus -> refund_pending`.
+  - [x] `dispatched -> delivered`: dispatched orders -> `delivered`.
+  - [x] Reject all other transitions; `delivered/cancelled` final.
+- [x] Operator: `GET /api/batches/:id/orders` buyer list for own batch.
+  - [x] Includes summary: total orders, total kg sold, kg left, paid revenue, status counts.
 - [x] Admin: `GET /api/admin/batches` list all batches (status filter).
 - [ ] Verify in Postman: listing/search/filter/sort/pagination works; ownership and status rules enforced.
 
 ## Phase 7 — Order Module (`modules/order`)
-- [ ] Create order model (`orders`) with required fields/enums.
-  - [ ] Status: `pending|confirmed|dispatched|delivered|failed|cancelled`.
-  - [ ] PaymentStatus: `unpaid|paid|refund_pending`.
-  - [ ] Unique `tranId`.
-- [ ] `POST /api/orders` (or `/api/payment/init`) — buyer creates pre-order + starts payment.
-  - [ ] Auth: `verifyToken`, `verifyUser` (buyer only).
-  - [ ] Validate batch exists, is open, harvestDate not passed, has available kg.
-  - [ ] Validate `quantityKg`: integer, >= `minOrderKg`, <= `availableKg`.
-  - [ ] Calculate `totalAmount` on server only.
-  - [ ] Snapshot batch/buyer/operator fields at order time.
-  - [ ] Create order as `pending/unpaid` with unique `tranId`.
-  - [ ] Initiate SSLCommerz and return `GatewayPageURL`.
-- [ ] `GET /api/orders/my` — buyer own orders (status filter support).
+- [x] Create order model (`orders`) with required fields/enums.
+  - [x] Status: `pending|confirmed|dispatched|delivered|failed|cancelled`.
+  - [x] PaymentStatus: `unpaid|paid|refund_pending`.
+  - [x] Unique `tranId`.
+- [x] `POST /api/orders` — buyer creates pre-order + starts Stripe payment.
+  - [x] Auth: `verifyToken`, `verifyUser` (buyer only).
+  - [x] Validate batch exists, is open, harvestDate not passed, has available kg.
+  - [x] Validate `quantityKg`: integer, >= `minOrderKg`, <= `availableKg`.
+  - [x] Calculate `totalAmount` on server only.
+  - [x] Snapshot batch/buyer/operator fields at order time.
+  - [x] Create order as `pending/unpaid` with unique `tranId`.
+  - [x] Create Stripe Checkout Session and return checkout `url` (and `sessionId`).
+- [x] `GET /api/orders/my` — buyer own orders (status filter support).
 - [ ] Operator/Admin order access as needed by dashboard flows (operator sees own batch orders; admin sees as required).
-- [ ] Verify: invalid quantity/date/closed batch rejected; totals computed server-side.
+- [ ] Verify in Postman: invalid quantity/date/closed batch rejected; totals computed server-side; Stripe checkout URL returned.
 
-## Phase 8 — Payment Module (`modules/payment`) — SSLCommerz
-- [ ] Create payment model (`payments`) with required fields/enums.
-  - [ ] Status: `VALID|FAILED|CANCELLED`.
-- [ ] Configure SSLCommerz sandbox client/service from env.
-- [ ] Implement init payment flow (called by order creation).
-  - [ ] Send server-calculated amount, `currency='BDT'`, `tran_id`, buyer details.
-  - [ ] Use deployed/env callback URLs: `success_url`, `fail_url`, `cancel_url`.
-- [ ] Implement success callback route (SSLCommerz POST).
-  - [ ] Validate payment with SSLCommerz Validation API using `val_id`.
-  - [ ] Verify `tran_id` and amount match stored order.
-  - [ ] If VALID: mark order `confirmed/paid`.
-  - [ ] Save VALID payment record (valId, cardType, amount, emails, cropName).
-  - [ ] Decrease batch `availableKg` atomically only after validation.
-  - [ ] Redirect to client `/payment/success` with safe query params.
-- [ ] Implement fail callback route.
-  - [ ] Mark order `failed`, save FAILED payment record, redirect to client `/payment/fail`.
-- [ ] Implement cancel callback route.
-  - [ ] Mark order `failed` (or cancelled per flow) and save CANCELLED payment record, redirect to client `/payment/cancel`.
-- [ ] Implement no-oversell protection (Challenge 4).
-  - [ ] Use atomic conditional update: `{ _id, status:'open', availableKg: { $gte: quantityKg } }` with `$inc`.
-  - [ ] If update returns `null`: do NOT confirm sale; mark order `cancelled` + `paymentStatus='refund_pending'`; keep VALID payment record; redirect with sold-out/refund-pending message.
-- [ ] Make callback handling idempotent-safe (avoid double-confirm/double-decrement).
-- [ ] `GET /api/payments/my` — buyer own payment history.
-- [ ] Admin: `GET /api/admin/payments` (or `/api/admin/transactions`) with status filter and total valid revenue.
-- [ ] Verify: sandbox success/fail/cancel works; no oversell; amount/tranId mismatch rejected.
+## Phase 8 — Payment Module (`modules/payment`) — Stripe
+- [x] Create payment model (`payments`) with required fields/enums.
+  - [x] Status: `INIT|PAID|FAILED|CANCELLED|REFUND_PENDING`.
+- [x] Configure Stripe client/service from env (`STRIPE_SECRET_KEY`).
+- [x] Implement init payment flow (called by order creation).
+  - [x] Create Stripe Checkout Session with server-calculated amount/currency and order `tranId` metadata.
+  - [x] Use env redirect URLs: `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`.
+  - [x] Return checkout URL/session ID to client.
+- [x] Implement Stripe webhook route (`POST /api/payments/webhook`, raw body).
+  - [x] Verify signature using `STRIPE_WEBHOOK_SECRET`.
+  - [x] Handle successful checkout/payment event idempotently.
+  - [x] Verify `tranId`/amount/currency match stored order.
+  - [x] Mark order `confirmed/paid`, save payment record.
+  - [x] Decrease batch `availableKg` atomically only after verified payment.
+- [x] Implement no-oversell protection (Challenge 4).
+  - [x] Use atomic conditional update: `{ _id, status:'open', availableKg: { $gte: quantityKg } }` with `$inc`.
+  - [x] If update returns `null`: do NOT confirm sale; mark order `cancelled` + `paymentStatus='refund_pending'`; keep payment record; flag for refund.
+- [x] Handle failed/cancelled/expired payments safely (no double-decrement).
+- [x] Make webhook handling idempotent (avoid double-confirm/double-decrement).
+- [x] `GET /api/payments/my` — buyer own payment history.
+- [x] Admin: `GET /api/admin/payments` with status filter and total paid revenue summary.
+- [ ] Verify in Stripe test mode: success/fail/cancel works; no oversell; amount/tranId mismatch rejected.
 
 ## Phase 9 — AI Module (`modules/ai`) — Gemini
 - [ ] Create AI module (`route/controller/service`) isolated from other features.
@@ -220,7 +217,7 @@
   - [ ] CORS allowlist includes local + deployed client URL.
   - [ ] BetterAuth trusted origins include deployed client.
 - [ ] Payment deployment checks.
-  - [ ] SSLCommerz success/fail/cancel URLs point to deployed server (env-driven).
+  - [ ] Stripe success/fail/cancel URLs point to deployed server (env-driven).
 - [ ] Final API smoke tests (local).
   - [ ] Public batch list/detail.
   - [ ] Auth + role guards (401/403).
@@ -245,7 +242,7 @@
 - [ ] JWT + role middlewares implemented (`verifyToken`, `verifyUser`, `verifyOperator`, `verifyAdmin`).
 - [ ] Ownership filtering uses token email.
 - [ ] Batches endpoint supports server-side search/filter/sort/pagination.
-- [ ] SSLCommerz sandbox validates payments before confirming.
+- [ ] Stripe sandbox validates payments before confirming.
 - [ ] No overselling (atomic conditional stock decrement).
 - [ ] AI uses Gemini on server only with DB context.
 - [ ] Aggregation used for operator/admin stats.

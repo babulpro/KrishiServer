@@ -7,6 +7,8 @@ import adminRoutes from "./modules/admin/admin.route.js";
 import authRoutes from "./modules/auth/auth.route.js";
 import batchRoutes from "./modules/batch/batch.route.js";
 import cropRoutes from "./modules/crop/crop.route.js";
+import orderRoutes from "./modules/order/order.route.js";
+import { paymentRoutes, paymentWebhookRoutes } from "./modules/payment/payment.route.js";
 import userRoutes from "./modules/user/user.route.js";
 import AppError from "./utils/AppError.js";
 
@@ -32,12 +34,17 @@ app.use(
 // Auth routes stay before express.json() because BetterAuth reads the raw request stream.
 app.use(authRoutes);
 
+// Stripe webhook needs the raw request body for signature verification.
+app.use("/api/payments", paymentWebhookRoutes);
+
 app.use(express.json());
 
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/crops", cropRoutes);
 app.use("/api/batches", batchRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.get("/api/health", (_req: Request, res: Response) => {
   res.status(200).json({

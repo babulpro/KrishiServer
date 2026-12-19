@@ -50,6 +50,42 @@ export const adminListBatchesQuerySchema = z.object({
   status: z.enum(BATCH_STATUSES).optional(),
 });
 
+export const updateBatchSchema = z
+  .object({
+    title: z.string().trim().min(1, "Title cannot be empty").optional(),
+    pricePerKg: z.coerce.number().positive("pricePerKg must be greater than 0").optional(),
+    minOrderKg: z.coerce
+      .number()
+      .int()
+      .positive("minOrderKg must be a positive integer")
+      .optional(),
+    totalKg: z.coerce.number().int().positive("totalKg must be a positive integer").optional(),
+    harvestDate: z.coerce
+      .date()
+      .refine((d) => !Number.isNaN(d.getTime()), { message: "Invalid harvestDate" })
+      .optional(),
+    deliveryWindow: z.string().trim().min(1, "deliveryWindow cannot be empty").optional(),
+    location: z
+      .object({
+        district: z.string().trim().min(1, "District cannot be empty").optional(),
+        address: z.string().trim().min(1, "Address cannot be empty").optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field is required",
+  });
+
+export const updateBatchStatusSchema = z
+  .object({
+    status: z.enum(["dispatched", "delivered", "cancelled"]),
+  })
+  .strict();
+
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;
 export type AdminListBatchesQuery = z.infer<typeof adminListBatchesQuerySchema>;
+export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
+export type UpdateBatchStatusInput = z.infer<typeof updateBatchStatusSchema>;

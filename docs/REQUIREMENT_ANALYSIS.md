@@ -5,7 +5,7 @@
 **Project:** KrishiHaat (Farm-to-Home Harvest Pre-Order Platform)  
 **Scope of this document:** **Backend server only** (Node.js + Express + MongoDB/Mongoose).
 
-KrishiHaat is a role-based platform where verified farmer groups (Operators) post upcoming harvest batches, and Buyers (Users) pre-order produce by kilogram and pay online via SSLCommerz. An Admin manages master crop data, verifies operators, and monitors platform analytics. A server-side AI assistant (Google Gemini) supports platform-specific workflows.
+KrishiHaat is a role-based platform where verified farmer groups (Operators) post upcoming harvest batches, and Buyers (Users) pre-order produce by kilogram and pay online via Stripe. An Admin manages master crop data, verifies operators, and monitors platform analytics. A server-side AI assistant (Google Gemini) supports platform-specific workflows.
 
 This backend is responsible for API design, business rules, data integrity, authentication/authorization enforcement, payment verification, AI orchestration, and deployment-safe configuration.
 
@@ -16,7 +16,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - Provide a secure, modular REST API for the KrishiHaat frontend.
 - Enforce role-based access and business rules on the server (never trust client input).
 - Maintain consistent domain data across 5 core collections.
-- Integrate SSLCommerz sandbox payments with server-side validation and safe order/batch state transitions.
+- Integrate Stripe sandbox payments with server-side validation and safe order/batch state transitions.
 - Prevent overselling under concurrent payment confirmations.
 - Provide AI endpoints that keep the Gemini API key server-only and return platform-relevant responses.
 - Deliver production-ready behavior (CORS, env config, stable routes, clear errors).
@@ -53,10 +53,10 @@ This backend is responsible for API design, business rules, data integrity, auth
   - `*.model.js` (Mongoose schema/model)
 - **Suggested modules:** `modules/crop`, `modules/batch`, `modules/order`, `modules/payment`, `modules/ai` (+ supporting `modules/user`/`modules/auth`/`modules/admin` or shared middleware/config as needed).
 - **Auth:** BetterAuth with MongoDB adapter for user/session storage; JWT token verification middlewares for protected Express APIs (per Module 62 challenge requirements).
-- **Payment:** SSLCommerz sandbox mode.
+- **Payment:** Stripe sandbox mode.
 - **AI:** Google Gemini API, server-side only, in `modules/ai`.
-- **Config/Security:** Secrets in `.env` (MongoDB, BetterAuth, JWT, SSLCommerz, Gemini). No secrets committed.
-- **Deployment:** No CORS/404/504 errors; SSLCommerz `success_url`/`fail_url`/`cancel_url` must point to deployed server; production domain added to BetterAuth trusted origins and server CORS allowed origins.
+- **Config/Security:** Secrets in `.env` (MongoDB, BetterAuth, JWT, Stripe, Gemini). No secrets committed.
+- **Deployment:** No CORS/404/504 errors; Stripe `success_url`/`fail_url`/`cancel_url` must point to deployed server; production domain added to BetterAuth trusted origins and server CORS allowed origins.
 
 ---
 
@@ -72,7 +72,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 | `crops` | Admin (CRUD) | Master crop list used by batches |
 | `batches` | Verified Operator | One upcoming harvest listing with capacity/price/status |
 | `orders` | User (create) + system/operator status flow | Buyer pre-order for N kg of a batch |
-| `payments` | SSLCommerz payment flow | Transaction records (VALID/FAILED/CANCELLED) |
+| `payments` | Stripe payment flow | Transaction records (VALID/FAILED/CANCELLED) |
 
 ### 5.2 Key Fields (Required)
 
@@ -111,7 +111,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - `totalAmount` = `quantityKg * pricePerKg + deliveryCharge` (**calculated on server**)
 - `status`: `'pending' | 'confirmed' | 'dispatched' | 'delivered' | 'failed' | 'cancelled'` (default `pending`)
 - `paymentStatus`: `'unpaid' | 'paid' | 'refund_pending'` (default `unpaid`)
-- `tranId` (unique, sent to SSLCommerz)
+- `tranId` (unique, sent to Stripe)
 - `createdAt`
 
 #### `payments`
@@ -119,7 +119,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - `tranId` (same as order), `valId` (valid payments only)
 - `amount` (BDT), `currency` (`BDT`)
 - `status`: `'VALID' | 'FAILED' | 'CANCELLED'`
-- `cardType` (SSLCommerz method, e.g. bKash/VISA)
+- `cardType` (Stripe method, e.g. bKash/VISA)
 - `buyerEmail`, `operatorEmail`, `cropName`
 - `createdAt`
 
@@ -183,27 +183,27 @@ This backend is responsible for API design, business rules, data integrity, auth
   - `quantityKg` is a whole number, >= `minOrderKg`, <= `availableKg`.
   - Buyer identity comes from token; operator/admin cannot place orders.
 - Calculate `totalAmount` on server; copy batch/operator/buyer snapshot fields.
-- Create order as `pending` / `unpaid` with unique `tranId`; initiate SSLCommerz payment and return gateway URL.
+- Create order as `pending` / `unpaid` with unique `tranId`; initiate Stripe payment and return gateway URL.
 - Read endpoints:
   - Buyer: own orders (with status filter support).
   - Operator: orders for own batch.
   - Admin: platform-wide order visibility as needed for operations/analytics.
 
-### 6.5 Payments Module (`modules/payment`) — SSLCommerz
+### 6.5 Payments Module (`modules/payment`) — Stripe
 - **Init flow:**
   - Accept order-init request from authenticated user.
-  - Create pending order + call SSLCommerz init API with server-calculated amount, `currency: 'BDT'`, `tran_id`, buyer details, and deployed `success_url`/`fail_url`/`cancel_url`.
-  - Return `GatewayPageURL` to client.
-- **Success callback (server-to-server POST from SSLCommerz):**
-  - Validate payment with SSLCommerz Validation API using `val_id`.
-  - Verify `tran_id` and amount match the stored order/payment intent.
-  - Only when VALID:
+  - Create pending order + create Stripe Checkout Session with server-calculated amount, currency, and order `tranId` metadata.
+  - Return Stripe checkout `url` (and `sessionId`) to client.
+- **Webhook (server-to-server from Stripe):**
+  - Verify signature with raw body + `STRIPE_WEBHOOK_SECRET`.
+  - Handle successful payment event idempotently.
+  - Verify `tranId`/amount match the stored order/payment intent.
+  - Only when verified:
     - mark order `confirmed` / `paid`;
-    - save `payments` record with `status='VALID'`, `valId`, `cardType`, etc.;
-    - atomically decrement batch `availableKg` by `quantityKg` (oversell-safe);
-    - redirect to client `/payment/success`.
-- **Fail/Cancel callbacks:**
-  - mark order `failed` (and unpaid/failed state as defined), save `FAILED` or `CANCELLED` payment record, redirect to client `/payment/fail` or `/payment/cancel`.
+    - save `payments` record (paid/valid status, session/payment intent ids, amount);
+    - atomically decrement batch `availableKg` by `quantityKg` (oversell-safe).
+- **Fail/Cancel/Expired:**
+  - mark order/payment as failed/cancelled as appropriate; no stock decrement.
 - **No-oversell handling (Challenge 4):**
   - Use atomic conditional update when confirming payment:
     - match batch by `_id`, `status: 'open'`, `availableKg >= quantityKg`.
@@ -235,7 +235,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - `GET /api/crops` — public/active crop list (as needed)
 
 ### Authenticated User (Buyer)
-- `POST /api/orders` (or `/api/payment/init`) — create order + init SSLCommerz (`verifyToken`, `verifyUser`)
+- `POST /api/orders` (or `/api/payment/init`) — create order + init Stripe (`verifyToken`, `verifyUser`)
 - `GET /api/orders/my` — own orders (`verifyToken`, `verifyUser`)
 - `GET /api/payments/my` — own payment history (`verifyToken`, `verifyUser`)
 - `POST /api/ai/*` — AI features for buyer flows (`verifyToken`, `verifyUser`)
@@ -256,11 +256,11 @@ This backend is responsible for API design, business rules, data integrity, auth
 - `GET /api/admin/payments` — all transactions (`verifyToken`, `verifyAdmin`)
 - `GET /api/admin/stats` — analytics (`verifyToken`, `verifyAdmin`)
 
-### Payment Callbacks (SSLCommerz)
+### Payment Callbacks (Stripe)
 - `POST /api/payment/success` (or configured success route)
 - `POST /api/payment/fail`
 - `POST /api/payment/cancel`
-- (Optional/internal) IPN/validation support route if needed by chosen SSLCommerz flow.
+- (Optional/internal) IPN/validation support route if needed by chosen Stripe flow.
 
 ### Search/Filter/Sort/Pagination Contract (`GET /api/batches`)
 - Query params: `search`, `category`, `district`, `sort` (`price-asc|price-desc|harvest-soonest`), `page`, `limit`.
@@ -280,7 +280,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - Buyer can order only when batch is `open`, harvest date not passed, and enough `availableKg` remains.
 - `quantityKg` must be an integer, >= `minOrderKg`, and <= `availableKg`.
 - `totalAmount` is always computed on server (`quantityKg * pricePerKg + deliveryCharge`).
-- `availableKg` decreases only after SSLCommerz payment is validated as VALID.
+- `availableKg` decreases only after Stripe payment is validated as VALID.
 - When `availableKg` reaches 0, batch is effectively sold out and not orderable.
 - Batch edit allowed only while `open`; `totalKg` cannot be reduced below already-sold kg.
 - Batch delete allowed only when it has no confirmed orders.
@@ -300,7 +300,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - `CLIENT_URL` / allowed origins
 - BetterAuth secrets/config + trusted origins
 - `JWT_SECRET` (and expiry if used)
-- SSLCommerz: store id, store password, sandbox/base URLs, callback base URL
+- Stripe: store id, store password, sandbox/base URLs, callback base URL
 - `GEMINI_API_KEY` (server-only)
 - Any other required app secrets
 
@@ -315,7 +315,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 ### Deployment/Runtime
 - Server must run without CORS/404/504 errors in production.
 - Health/root route for uptime check.
-- SSLCommerz callback URLs must use deployed server URLs (no localhost).
+- Stripe callback URLs must use deployed server URLs (no localhost).
 - Stable route handling for deployed environment (including proper not-found/error middleware).
 
 ---
@@ -335,7 +335,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 
 ### Key Risks / Edge Cases
 - **Race condition (oversell):** concurrent payment confirmations for last kg. *Mitigation:* atomic conditional `findOneAndUpdate` with `$gte` and `$inc`.
-- **Payment spoofing/tampering:** fake success callback or amount mismatch. *Mitigation:* server-side SSLCommerz validation + `tran_id`/amount verification.
+- **Payment spoofing/tampering:** fake success callback or amount mismatch. *Mitigation:* server-side Stripe validation + `tran_id`/amount verification.
 - **Duplicate callbacks:** gateway may retry callbacks. *Mitigation:* idempotent checks by order/payment state and `tranId`.
 - **Auth integration complexity:** BetterAuth manages auth collections while challenge requires JWT verification middleware in Express. *Mitigation:* define a clear token-issuance/verification contract early (or adapter strategy) and document it.
 - **Role/verification bypass:** client-forged role or unverified operator actions. *Mitigation:* server-side role normalization and middleware checks.
@@ -344,8 +344,8 @@ This backend is responsible for API design, business rules, data integrity, auth
 
 ### Clarifications to Confirm (before implementation)
 1. **Auth contract between Next.js BetterAuth and Express API:** how JWT is issued/retrieved for the Express `verifyToken` middleware (BetterAuth session/token endpoint or custom JWT signing).
-2. **Order init endpoint shape:** single endpoint (`POST /api/orders`) that also returns `GatewayPageURL`, or split create/init endpoints (spec allows either style).
-3. **Payment callback method/paths:** exact SSLCommerz POST routes and client redirect URLs/env names.
+2. **Order init endpoint shape:** single endpoint (`POST /api/orders`) that also returns Stripe checkout URL, or split create/init endpoints.
+3. **Payment callback method/paths:** exact Stripe POST routes and client redirect URLs/env names.
 4. **User model source of truth:** whether to query BetterAuth `user` collection directly via Mongoose model or via BetterAuth APIs for profile/admin updates.
 5. **Soft-delete vs hard-delete policy** for users/crops/batches beyond stated rules (default to spec rules).
 
@@ -359,7 +359,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 4. **Batch module (public + operator):** create/list/detail/edit/delete/status rules.
 5. **Auth middleware:** `verifyToken`, role middlewares, ownership guards.
 6. **Order module:** server-side validation, total calculation, pending order creation.
-7. **SSLCommerz payment flow:** init, success/fail/cancel, validation, atomic stock decrement, payment records.
+7. **Stripe payment flow:** init, success/fail/cancel, validation, atomic stock decrement, payment records.
 8. **Aggregation endpoints:** operator/admin stats.
 9. **AI module:** Gemini endpoint with system instruction + DB context + error handling.
 10. **Hardening:** CORS/trusted origins, logging, seed script/data, deployment config, README updates.
@@ -373,7 +373,7 @@ This backend is responsible for API design, business rules, data integrity, auth
 - [ ] Role + operator verification enforced server-side.
 - [ ] JWT/token and role middlewares return correct `401`/`403`.
 - [ ] Server-side search/filter/sort/pagination for batches.
-- [ ] SSLCommerz sandbox flow works with server-side validation and deployed callback URLs.
+- [ ] Stripe sandbox flow works with server-side validation and deployed callback URLs.
 - [ ] No overselling (atomic conditional stock decrement).
 - [ ] Aggregation-based stats endpoints for operator/admin.
 - [ ] Gemini AI endpoint is server-only and KrishiHaat-focused.

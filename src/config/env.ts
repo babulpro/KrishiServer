@@ -19,12 +19,11 @@ const envSchema = z.object({
   JWT_SECRET: z.string().optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),
 
-  SSLCOMMERZ_STORE_ID: z.string().optional(),
-  SSLCOMMERZ_STORE_PASSWORD: z.string().optional(),
-  SSLCOMMERZ_IS_LIVE: z.enum(["true", "false"]).default("false"),
-  SSLCOMMERZ_SUCCESS_URL: z.string().optional(),
-  SSLCOMMERZ_FAIL_URL: z.string().optional(),
-  SSLCOMMERZ_CANCEL_URL: z.string().optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_SUCCESS_URL: z.string().optional(),
+  STRIPE_CANCEL_URL: z.string().optional(),
+  STRIPE_CURRENCY: z.string().default("bdt"),
 
   GEMINI_API_KEY: z.string().optional(),
 });

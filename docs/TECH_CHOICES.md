@@ -12,9 +12,9 @@
 | ORM (Prisma) | **Not used** | Skip | Good tool, but not required; adds friction with MongoDB/aggregation and conflicts with Mongoose-based spec. |
 | Auth | **BetterAuth on the backend** (MongoDB adapter) | Use | Required by spec; runs in Express, handles auth/session/user storage and Google OAuth. Frontend only calls BetterAuth endpoints; secrets stay server-side. |
 | API Auth Guard (challenge) | **Custom app JWT + `jsonwebtoken` middleware** | Use | BetterAuth owns login/session; `GET /api/auth-token` signs a server JWT with `JWT_SECRET`. Protected routes use `verifyToken` + role middlewares. |
-| Env config | **dotenv** | Use | Load `.env` secrets (Mongo, BetterAuth, JWT, SSLCommerz, Gemini). |
+| Env config | **dotenv** | Use | Load `.env` secrets (Mongo, BetterAuth, JWT, Stripe, Gemini). |
 | Validation | **zod** | Use | Runtime request/env validation with strong TS types. |
-| Payment | **SSLCommerz (sandbox)** + `sslcommerz-lts` | Use | Required by spec; `sslcommerz-lts` simplifies init/validation flow (can fall back to direct HTTP if needed). |
+| Payment | **Stripe** (`stripe` SDK) | Use | Stripe Checkout Session + webhook for server-side confirmation. |
 | AI | **Google Gemini** via `@google/genai` | Use | Required by spec; server-only AI module. |
 | HTTP security/middleware | **cors** only | Use | CORS allowlist for deployed frontend. `helmet` was intentionally removed to keep the server simple. |
 | Logging (dev) | **morgan** | Optional | Simple request logs during development. |
@@ -33,7 +33,7 @@
 - `cors` — CORS allowlist for local/deployed frontend.
 - `jsonwebtoken` — JWT verification for `verifyToken` middleware.
 - `zod` — schema validation (request/env).
-- `sslcommerz-lts` — SSLCommerz sandbox payment init/validation.
+- `stripe` — Stripe payment integration (Checkout Session + webhook verification).
 - `@google/genai` — Gemini API SDK (server-only).
 
 ### Dev dependencies
@@ -44,7 +44,7 @@
 
 ### Not needed now
 - `prisma` / `@prisma/client` — conflicts with chosen Mongoose approach.
-- `axios` — not required (Node fetch is available; `sslcommerz-lts`/SDKs cover main needs).
+- `axios` — not required (Node fetch is available; Stripe SDK covers payment needs).
 - `bcrypt` — BetterAuth manages credentials.
 - Heavy logger/framework extras — keep backend small and clear.
 
@@ -56,7 +56,7 @@
 src/
   app.ts                 # express app, middlewares, routes
   server.ts              # bootstrap/start
-  config/                # env, db, better-auth, sslcommerz, gemini
+  config/                # env, db, better-auth, stripe, gemini
   middlewares/           # verifyToken, verifyUser/Operator/Admin, error, validate
   modules/
     auth/                # BetterAuth route + app JWT service/controller
@@ -96,19 +96,18 @@ GOOGLE_CLIENT_SECRET=
 JWT_SECRET=
 JWT_EXPIRES_IN=7d
 
-# SSLCommerz (sandbox)
-SSLCOMMERZ_STORE_ID=
-SSLCOMMERZ_STORE_PASSWORD=
-SSLCOMMERZ_IS_LIVE=false
-SSLCOMMERZ_SUCCESS_URL=
-SSLCOMMERZ_FAIL_URL=
-SSLCOMMERZ_CANCEL_URL=
+# Stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_SUCCESS_URL=
+STRIPE_CANCEL_URL=
+STRIPE_CURRENCY=bdt
 
 # Gemini (server-only)
 GEMINI_API_KEY=
 ```
 
-> Notes: Use deployed server URLs for SSLCommerz callbacks in production. Never expose `GEMINI_API_KEY` to client.
+> Notes: Use deployed/public URLs for Stripe success/cancel redirects. Stripe webhook must use the raw request body for signature verification. Never expose `GEMINI_API_KEY` or `STRIPE_SECRET_KEY` to client.
 
 ---
 
