@@ -94,8 +94,8 @@
 - [x] `PATCH /api/users/me` — updates profile (name, image, phone, district, address, farmName).
   - [x] Email and role are not updatable (strict schema blocks unknown fields).
   - [x] Ownership uses `req.user.email` from token (never body/query email).
-- [ ] Admin: `GET /api/admin/users` — list users (support role filter).
-- [ ] Admin: `PATCH /api/admin/users/:id/verify` — verify/unverify operator.
+- [x] Admin: `GET /api/admin/users` — list users (supports `?role=` filter).
+- [x] Admin: `PATCH /api/admin/users/:id/verify` — verify/unverify operator.
 - [ ] Verify in Postman: profile read/update works; admin can verify operator; non-admin blocked.
 
 ## Phase 5 — Crop Module (`modules/crop`)
