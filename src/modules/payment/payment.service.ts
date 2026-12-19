@@ -214,7 +214,11 @@ const handleCheckoutNotCompleted = async (
   const order = await Order.findOne({ tranId });
   if (!order) return { handled: false, reason: "order_not_found" as const };
 
-  if (order.paymentStatus === "paid" || order.status === "confirmed") {
+  if (
+    order.paymentStatus === "paid" ||
+    order.paymentStatus === "refund_pending" ||
+    order.status === "confirmed"
+  ) {
     return { handled: true, idempotent: true as const, tranId };
   }
 

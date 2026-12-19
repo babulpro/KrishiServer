@@ -184,18 +184,11 @@ export const updateMyBatch = async (
 export const deleteMyBatch = async (id: string, operatorEmail: string) => {
   const batch = await getOwnedBatch(id, operatorEmail);
 
-  const blockingOrder = await Order.findOne({
-    batchId: batch._id,
-    $or: [
-      { status: { $in: ["pending", "confirmed", "dispatched", "delivered"] } },
-      { paymentStatus: { $in: ["paid", "refund_pending"] } },
-    ],
-  }).select("_id status paymentStatus");
-
-  if (blockingOrder) {
+  const existingOrder = await Order.exists({ batchId: batch._id });
+  if (existingOrder) {
     throw new AppError(
       400,
-      "Cannot delete batch with existing orders/payments. Cancel the batch instead."
+      "Cannot delete batch with existing orders. Cancel the batch instead."
     );
   }
 

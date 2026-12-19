@@ -128,7 +128,7 @@
 - [x] Operator: `GET /api/batches/my` list own batches.
 - [x] Operator: `PATCH /api/batches/:id` edit own batch (only while open).
   - [x] `totalKg` cannot go below kg already sold; `availableKg` recalculated.
-- [x] Operator: `DELETE /api/batches/:id` delete own batch only when no active/paid/refund-pending orders exist.
+- [x] Operator: `DELETE /api/batches/:id` delete own batch only when no orders exist (keeps order/payment history safe).
 - [x] Operator: `PATCH /api/batches/:id/status` status transition.
   - [x] `open -> dispatched`: confirmed orders -> `dispatched`.
   - [x] `open -> cancelled`: confirmed orders -> `cancelled`, `paymentStatus -> refund_pending`.
@@ -180,18 +180,14 @@
 - [ ] Verify in Stripe test mode: success/fail/cancel works; no oversell; amount/tranId mismatch rejected.
 
 ## Phase 9 — AI Module (`modules/ai`) — Gemini
-- [ ] Create AI module (`route/controller/service`) isolated from other features.
-- [ ] Add Gemini config using `GEMINI_API_KEY` from env (server-only).
-- [ ] Implement one useful KrishiHaat AI feature (choose one).
-  - [ ] Option A: Harvest Assistant chatbot (buyer) recommends open batches from DB.
-  - [ ] Option B: Batch description writer (operator).
-  - [ ] Option C: Storage/recipe tips by crop (buyer).
-  - [ ] Option D: AI price suggestion (operator).
-- [ ] Add clear system instruction (KrishiHaat-focused, on-topic, safe).
-- [ ] Include relevant DB context in prompt (open batches/crops/batch details as needed).
-- [ ] Protect endpoint with auth middleware as appropriate (`verifyToken`, role check).
-- [ ] Return friendly error messages for Gemini/quota/timeout failures.
-- [ ] Verify: endpoint works, no API key exposed, response is platform-specific.
+- [x] Create AI module (`route/controller/service/validation`) isolated from other features.
+- [x] Add Gemini config using `GEMINI_API_KEY` from env (server-only).
+- [x] Implement Option A: Harvest Assistant chatbot (buyer) recommends open batches from DB.
+- [x] Add clear system instruction (KrishiHaat-focused, on-topic, safe).
+- [x] Include relevant DB context in prompt (open batches from DB).
+- [x] Protect endpoint with auth middleware (`verifyToken`, `verifyUser`).
+- [x] Return friendly error messages for Gemini/quota/timeout/config failures.
+- [ ] Verify in Postman: endpoint works, no API key exposed, response is platform-specific.
 
 ## Phase 10 — Stats, Aggregation & Dashboard Support
 - [ ] Operator stats endpoint: `GET /api/operator/stats` (`verifyToken`, `verifyOperator`).

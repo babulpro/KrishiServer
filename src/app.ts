@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 import { notFound } from "./middlewares/notFound.js";
 import adminRoutes from "./modules/admin/admin.route.js";
+import aiRoutes from "./modules/ai/ai.route.js";
 import authRoutes from "./modules/auth/auth.route.js";
 import batchRoutes from "./modules/batch/batch.route.js";
 import cropRoutes from "./modules/crop/crop.route.js";
@@ -45,6 +46,7 @@ app.use("/api/crops", cropRoutes);
 app.use("/api/batches", batchRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.get("/api/health", (_req: Request, res: Response) => {
   res.status(200).json({
