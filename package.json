@@ -22,14 +22,14 @@
     "mongodb": "^7.10.1",
     "mongoose": "^9.13.6",
     "stripe": "^20.4.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
+    "zod": "^4.6.7",
+    "typescript": "^7.1.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.12",
-    "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "@types/node": "^26.6.12"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
   }
 }

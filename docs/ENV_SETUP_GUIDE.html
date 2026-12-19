@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KrishiHaat Backend - .env Setup Guide</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; line-height: 1.45; margin: 28px; font-size: 12px; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+    h3 { font-size: 13px; margin: 12px 0 4px; }
+    p, li { margin: 4px 0; }
+    ul { margin: 4px 0 8px 18px; }
+    code, pre { font-family: Consolas, "Courier New", monospace; font-size: 11px; }
+    pre { background: #f6f8fa; border: 1px solid #e5e7eb; padding: 10px; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 10px; }
+    th, td { border: 1px solid #d0d7de; padding: 6px; vertical-align: top; text-align: left; }
+    th { background: #f3f4f6; }
+    .note { background: #fff8e6; border: 1px solid #f2d98a; padding: 8px 10px; border-radius: 4px; margin: 10px 0; }
+    .warn { background: #fff1f2; border: 1px solid #fecdd3; padding: 8px 10px; border-radius: 4px; margin: 10px 0; }
+    .small { color: #444; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>KrishiHaat Backend — .env Setup Guide</h1>
+  <p>This guide shows <strong>where to get</strong> and <strong>how to set</strong> every environment variable used by the KrishiHaat backend.</p>
+
+  <div class="warn">
+    <strong>Security:</strong> Never commit real secrets. Put real values only in <code>.env</code> (local) or in <strong>Vercel Project Settings → Environment Variables</strong> (deployment). Do not share secret keys in chat/screenshots/public repos.
+  </div>
+
+  <h2>Quick .env Template</h2>
+  <pre># App
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:3000
+
+# Database
+MONGODB_URI=
+
+# BetterAuth
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:5000
+
+# JWT (Express middleware)
+JWT_SECRET=
+JWT_EXPIRES_IN=7d
+
+# Stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_SUCCESS_URL=
+STRIPE_CANCEL_URL=
+STRIPE_CURRENCY=bdt
+
+# Google OAuth (BetterAuth social provider)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Gemini (server-only)
+GEMINI_API_KEY=</pre>
+
+  <h2>Variable-by-Variable Guide</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Variable</th>
+        <th>Where to get it</th>
+        <th>How to get/set it</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>PORT</code></td>
+        <td>You choose it (local).</td>
+        <td>Use <code>5000</code>. On Vercel you usually do not need to set this manually.</td>
+      </tr>
+      <tr>
+        <td><code>NODE_ENV</code></td>
+        <td>You set it.</td>
+        <td>Local: <code>development</code>. Vercel: <code>production</code>.</td>
+      </tr>
+      <tr>
+        <td><code>CLIENT_URL</code></td>
+        <td>Your frontend URL.</td>
+        <td>Local: <code>http://localhost:3000</code>. Production: your deployed frontend URL, e.g. <code>https://your-frontend.vercel.app</code>. You can comma-separate multiple origins. This is used for CORS and BetterAuth trusted origins.</td>
+      </tr>
+      <tr>
+        <td><code>MONGODB_URI</code></td>
+        <td>MongoDB Atlas: <a href="https://www.mongodb.com/cloud/atlas">mongodb.com/cloud/atlas</a></td>
+        <td>
+          1. Create/login to Atlas project.<br/>
+          2. Create a cluster (M0 free is fine).<br/>
+          3. <strong>Database Access</strong> → Add New Database User (username/password).<br/>
+          4. <strong>Network Access</strong> → Add IP Address. For local dev add your IP. For Vercel/serverless use <code>0.0.0.0/0</code> (keep a strong password).<br/>
+          5. <strong>Database</strong> → Connect → Drivers → Node.js → copy URI.<br/>
+          6. Replace <code>&lt;password&gt;</code> and add DB name:<br/>
+          <code>mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/krishihaat?retryWrites=true&amp;w=majority&amp;appName=Cluster0</code>
+        </td>
+      </tr>
+      <tr>
+        <td><code>BETTER_AUTH_SECRET</code></td>
+        <td>You generate it.</td>
+        <td>Generate a random secret (PowerShell):<br/><code>node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"</code><br/>Paste the output as the value.</td>
+      </tr>
+      <tr>
+        <td><code>BETTER_AUTH_URL</code></td>
+        <td>Your backend base URL.</td>
+        <td>Local: <code>http://localhost:5000</code>. Production: <code>https://your-backend-domain.vercel.app</code>. This must be the real deployed backend URL so auth callbacks work.</td>
+      </tr>
+      <tr>
+        <td><code>JWT_SECRET</code></td>
+        <td>You generate it.</td>
+        <td>Generate a random secret (same command):<br/><code>node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"</code><br/>Use a different value from <code>BETTER_AUTH_SECRET</code>.</td>
+      </tr>
+      <tr>
+        <td><code>JWT_EXPIRES_IN</code></td>
+        <td>You choose it.</td>
+        <td>Recommended: <code>7d</code>.</td>
+      </tr>
+      <tr>
+        <td><code>STRIPE_SECRET_KEY</code></td>
+        <td>Stripe Dashboard: <a href="https://dashboard.stripe.com/test/apikeys">dashboard.stripe.com/test/apikeys</a></td>
+        <td>
+          1. Create/login Stripe account.<br/>
+          2. Turn on <strong>Test mode</strong> (for development).<br/>
+          3. Go to <strong>Developers → API keys</strong>.<br/>
+          4. Copy <strong>Secret key</strong> (starts with <code>sk_test_...</code>).<br/>
+          5. Put it in <code>.env</code> / Vercel env vars (server-only).
+        </td>
+      </tr>
+      <tr>
+        <td><code>STRIPE_WEBHOOK_SECRET</code></td>
+        <td>Stripe CLI (local) or Stripe Dashboard Webhooks (production).</td>
+        <td>
+          <strong>Local (recommended):</strong><br/>
+          1. Install Stripe CLI: <a href="https://stripe.com/docs/stripe-cli">stripe.com/docs/stripe-cli</a><br/>
+          2. Run: <code>stripe login</code><br/>
+          3. Run: <code>stripe listen --forward-to localhost:5000/api/payments/webhook</code><br/>
+          4. Copy the printed <code>whsec_...</code> into <code>.env</code>.<br/><br/>
+          <strong>Production (Vercel):</strong><br/>
+          1. Stripe Dashboard → Developers → Webhooks → Add endpoint.<br/>
+          2. Endpoint URL: <code>https://your-backend-domain.vercel.app/api/payments/webhook</code><br/>
+          3. Events: <code>checkout.session.completed</code>, <code>checkout.session.expired</code>, <code>checkout.session.async_payment_failed</code>.<br/>
+          4. Open endpoint → reveal/copy <strong>Signing secret</strong> (<code>whsec_...</code>).
+        </td>
+      </tr>
+      <tr>
+        <td><code>STRIPE_SUCCESS_URL</code></td>
+        <td>Your frontend success page URL.</td>
+        <td>Local: <code>http://localhost:3000/payment/success?session_id={CHECKOUT_SESSION_ID}</code><br/>Production: <code>https://your-frontend-domain.com/payment/success?session_id={CHECKOUT_SESSION_ID}</code></td>
+      </tr>
+      <tr>
+        <td><code>STRIPE_CANCEL_URL</code></td>
+        <td>Your frontend cancel page URL.</td>
+        <td>Local: <code>http://localhost:3000/payment/cancel</code><br/>Production: <code>https://your-frontend-domain.com/payment/cancel</code></td>
+      </tr>
+      <tr>
+        <td><code>STRIPE_CURRENCY</code></td>
+        <td>You choose (must be supported by Stripe).</td>
+        <td>Use <code>bdt</code> (default in this project).</td>
+      </tr>
+      <tr>
+        <td><code>GOOGLE_CLIENT_ID</code></td>
+        <td>Google Cloud Console: <a href="https://console.cloud.google.com/apis/credentials">console.cloud.google.com/apis/credentials</a></td>
+        <td>
+          1. Open Google Cloud Console and select/create a project.<br/>
+          2. Configure OAuth consent screen (External for testing is common) and add your test Gmail account as Test User if in Testing mode.<br/>
+          3. Go to <strong>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong>.<br/>
+          4. Application type: <strong>Web application</strong>.<br/>
+          5. Add Authorized JavaScript origins:<br/>
+             <code>http://localhost:3000</code>, <code>http://localhost:5000</code> (and deployed frontend/backend URLs later).<br/>
+          6. Add Authorized redirect URI:<br/>
+             <code>http://localhost:5000/api/auth/callback/google</code><br/>
+             Production: <code>https://your-backend-domain.vercel.app/api/auth/callback/google</code><br/>
+          7. Create and copy the <strong>Client ID</strong>.
+        </td>
+      </tr>
+      <tr>
+        <td><code>GOOGLE_CLIENT_SECRET</code></td>
+        <td>Same Google OAuth client created above.</td>
+        <td>Copy the <strong>Client secret</strong> from the created OAuth client. Keep it server-only.</td>
+      </tr>
+      <tr>
+        <td><code>GEMINI_API_KEY</code></td>
+        <td>Google AI Studio: <a href="https://aistudio.google.com/app/apikey">aistudio.google.com/app/apikey</a></td>
+        <td>
+          1. Sign in with your Google account.<br/>
+          2. Click <strong>Create API key</strong> (or Get API key).<br/>
+          3. Select/create a Google Cloud project if asked.<br/>
+          4. Copy the generated key and set <code>GEMINI_API_KEY</code>.<br/>
+          5. Keep server-only (never use in frontend).
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Local vs Vercel Values (Important)</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Local</th><th>Vercel (Production)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td><code>production</code></td></tr>
+      <tr><td><code>CLIENT_URL</code></td><td><code>http://localhost:3000</code></td><td><code>https://your-frontend-domain.com</code></td></tr>
+      <tr><td><code>BETTER_AUTH_URL</code></td><td><code>http://localhost:5000</code></td><td><code>https://your-backend-domain.vercel.app</code></td></tr>
+      <tr><td><code>STRIPE_SUCCESS_URL</code></td><td>localhost frontend success URL</td><td>deployed frontend success URL</td></tr>
+      <tr><td><code>STRIPE_CANCEL_URL</code></td><td>localhost frontend cancel URL</td><td>deployed frontend cancel URL</td></tr>
+      <tr><td><code>STRIPE_WEBHOOK_SECRET</code></td><td><code>whsec_...</code> from <code>stripe listen</code></td><td><code>whsec_...</code> from Stripe Dashboard webhook endpoint</td></tr>
+      <tr><td>Google OAuth redirect URI</td><td><code>http://localhost:5000/api/auth/callback/google</code></td><td><code>https://your-backend-domain.vercel.app/api/auth/callback/google</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Quick Test After Setup</h2>
+  <pre>npm run dev</pre>
+  <ul>
+    <li><code>GET /api/health</code> returns success.</li>
+    <li>BetterAuth sign-up/sign-in works.</li>
+    <li><code>GET /api/auth-token</code> returns JWT (with active BetterAuth session).</li>
+    <li>Google login redirects correctly (browser test).</li>
+    <li>Stripe checkout session creates URL (buyer order).</li>
+    <li>Stripe webhook updates payment/order after <code>stripe listen</code> (local).</li>
+  </ul>
+
+  <div class="note">
+    <strong>Project note:</strong> This backend currently uses <strong>Stripe</strong> (per your request). The original spec mentioned SSLCommerz; make sure your submission/deployment notes match your chosen payment provider.
+  </div>
+
+  <p class="small">Generated for the KrishiHaat backend workspace.</p>
+</body>
+</html>
