@@ -84,6 +84,12 @@ export const auth = betterAuth({
   },
 });
 
+let authDbConnection: Promise<void> | null = null;
+
 export const connectAuthDatabase = async (): Promise<void> => {
-  await authMongoClient.connect();
+  if (!authDbConnection) {
+    authDbConnection = authMongoClient.connect().then(() => undefined);
+  }
+
+  await authDbConnection;
 };
