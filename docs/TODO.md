@@ -111,21 +111,21 @@
 - [ ] Verify in Postman: public can list crops; only admin can mutate; duplicate name returns 409.
 
 ## Phase 6 — Batch Module (`modules/batch`)
-- [ ] Create batch model (`batches`) with required fields and enums.
-  - [ ] Status enum: `open | dispatched | delivered | cancelled`.
-  - [ ] Refs/snapshots: cropId, cropName, category, operatorName/email/farmName.
-- [ ] Public: `GET /api/batches` list open batches.
-  - [ ] Server-side search by `search` (title or cropName).
-  - [ ] Filters: `category`, `district`.
-  - [ ] Sort: `price-asc`, `price-desc`, `harvest-soonest`.
-  - [ ] Pagination: `page`, `limit` (default 9), return `{ batches, total, page, totalPages }`.
-  - [ ] Use MongoDB query/sort/skip/limit (no client filtering).
-- [ ] Public: `GET /api/batches/:id` batch details (404 if missing).
-- [ ] Operator (verified): `POST /api/batches` create batch.
-  - [ ] Only from active crop.
-  - [ ] Set `status='open'`, `availableKg=totalKg`.
-  - [ ] Copy crop/operator snapshot fields from DB/session (not trusted client).
-- [ ] Operator: `GET /api/operator/batches` (or equivalent) list own batches.
+- [x] Create batch model (`batches`) with required fields and enums.
+  - [x] Status enum: `open | dispatched | delivered | cancelled`.
+  - [x] Refs/snapshots: cropId, cropName, category, operatorName/email/farmName.
+- [x] Public: `GET /api/batches` list open batches.
+  - [x] Server-side search by `search` (title or cropName).
+  - [x] Filters: `category`, `district`.
+  - [x] Sort: `price-asc`, `price-desc`, `harvest-soonest`.
+  - [x] Pagination: `page`, `limit` (default 9), return `{ batches, total, page, totalPages }`.
+  - [x] Use MongoDB query/sort/skip/limit (no client filtering).
+- [x] Public: `GET /api/batches/:id` batch details (404 if missing).
+- [x] Operator (verified): `POST /api/batches` create batch.
+  - [x] Only from active crop.
+  - [x] Set `status='open'`, `availableKg=totalKg`.
+  - [x] Copy crop/operator snapshot fields from DB (not trusted client).
+- [x] Operator: `GET /api/batches/my` list own batches.
 - [ ] Operator: `PATCH /api/batches/:id` edit own batch (only while open).
   - [ ] `totalKg` cannot go below kg already sold.
 - [ ] Operator: `DELETE /api/batches/:id` delete own batch only if no confirmed orders.
@@ -136,8 +136,8 @@
   - [ ] Reject all other transitions; `delivered/cancelled` final.
 - [ ] Operator: `GET /api/batches/:id/orders` buyer list for own batch.
   - [ ] Include summary: total orders, total kg sold, kg left, revenue for batch.
-- [ ] Admin: `GET /api/admin/batches` list all batches (status filter).
-- [ ] Verify: listing/search/filter/sort/pagination works; ownership and status rules enforced.
+- [x] Admin: `GET /api/admin/batches` list all batches (status filter).
+- [ ] Verify in Postman: listing/search/filter/sort/pagination works; ownership and status rules enforced.
 
 ## Phase 7 — Order Module (`modules/order`)
 - [ ] Create order model (`orders`) with required fields/enums.

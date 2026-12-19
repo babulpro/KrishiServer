@@ -5,6 +5,7 @@ import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 import { notFound } from "./middlewares/notFound.js";
 import adminRoutes from "./modules/admin/admin.route.js";
 import authRoutes from "./modules/auth/auth.route.js";
+import batchRoutes from "./modules/batch/batch.route.js";
 import cropRoutes from "./modules/crop/crop.route.js";
 import userRoutes from "./modules/user/user.route.js";
 import AppError from "./utils/AppError.js";
@@ -36,6 +37,7 @@ app.use(express.json());
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/crops", cropRoutes);
+app.use("/api/batches", batchRoutes);
 
 app.get("/api/health", (_req: Request, res: Response) => {
   res.status(200).json({
