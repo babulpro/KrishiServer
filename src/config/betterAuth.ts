@@ -29,6 +29,16 @@ export const auth = betterAuth({
   trustedOrigins: env.CLIENT_URL.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+    
+      advanced: {
+      useSecureCookies: true,
+      defaultCookieAttributes: {
+        sameSite: "none",
+        secure: true,
+        httpOnly: true,
+        path: "/",
+      },
+    },
 
   database: mongodbAdapter(db, {
     client: authMongoClient,
