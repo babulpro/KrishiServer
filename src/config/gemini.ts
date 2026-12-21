@@ -4,7 +4,7 @@ import AppError from "../utils/AppError.js";
 
 let geminiClient: GoogleGenAI | null = null;
 
-export const GEMINI_MODEL = "gemini-2.0-flash";
+export const GEMINI_MODEL = env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export const getGeminiClient = (): GoogleGenAI => {
   if (!env.GEMINI_API_KEY) {

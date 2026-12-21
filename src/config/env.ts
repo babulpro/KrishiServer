@@ -26,6 +26,7 @@ const envSchema = z.object({
   STRIPE_CURRENCY: z.string().default("bdt"),
 
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

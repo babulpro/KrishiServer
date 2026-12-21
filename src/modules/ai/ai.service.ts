@@ -92,6 +92,7 @@ export const askHarvestAssistant = async (
     text = (response.text || "").trim();
   } catch (error) {
     const message = error instanceof Error ? error.message : "AI request failed";
+    console.error(`[ai] Gemini request failed (model=${GEMINI_MODEL}):`, message);
     const lowered = message.toLowerCase();
 
     if (lowered.includes("api key") || lowered.includes("unauthorized") || lowered.includes("permission")) {
