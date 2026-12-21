@@ -62,6 +62,7 @@ export const createBatch = async (
     cropName: crop.name,
     category: crop.category,
     title: payload.title,
+    image: payload.image,
     pricePerKg: payload.pricePerKg,
     minOrderKg: payload.minOrderKg,
     totalKg: payload.totalKg,
@@ -165,6 +166,7 @@ export const updateMyBatch = async (
   }
 
   if (payload.title !== undefined) batch.title = payload.title;
+  if (payload.image !== undefined) batch.image = payload.image;
   if (payload.pricePerKg !== undefined) batch.pricePerKg = payload.pricePerKg;
   if (payload.minOrderKg !== undefined) batch.minOrderKg = payload.minOrderKg;
   if (payload.harvestDate !== undefined) batch.harvestDate = payload.harvestDate;
