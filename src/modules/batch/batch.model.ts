@@ -15,6 +15,7 @@ export interface IBatch {
   cropName: string;
   category: CropCategory;
   title: string;
+  image?: string; 
   pricePerKg: number;
   minOrderKg: number;
   totalKg: number;
@@ -43,6 +44,7 @@ const batchSchema = new mongoose.Schema<IBatch>(
     cropName: { type: String, required: true, trim: true },
     category: { type: String, required: true, enum: CROP_CATEGORIES },
     title: { type: String, required: true, trim: true },
+    image: { type: String, trim: true },
     pricePerKg: { type: Number, required: true, min: 0 },
     minOrderKg: { type: Number, required: true, min: 1 },
     totalKg: { type: Number, required: true, min: 1 },

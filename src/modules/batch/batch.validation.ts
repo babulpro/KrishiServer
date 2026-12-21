@@ -6,6 +6,7 @@ export const createBatchSchema = z
   .object({
     cropId: z.string().trim().min(1, "cropId is required"),
     title: z.string().trim().min(1, "Title is required"),
+    image: z.string().trim().url("image must be a valid URL").optional(), 
     pricePerKg: z.coerce.number().positive("pricePerKg must be greater than 0"),
     minOrderKg: z.coerce
       .number()
@@ -54,6 +55,7 @@ export const updateBatchSchema = z
   .object({
     title: z.string().trim().min(1, "Title cannot be empty").optional(),
     pricePerKg: z.coerce.number().positive("pricePerKg must be greater than 0").optional(),
+     image: z.string().trim().url("image must be a valid URL").optional(),
     minOrderKg: z.coerce
       .number()
       .int()
