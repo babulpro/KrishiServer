@@ -1,9 +1,76 @@
+import { ApiError } from "@google/genai";
 import AppError from "../../utils/AppError.js";
 import { getGeminiClient, GEMINI_MODEL } from "../../config/gemini.js";
 import { Batch } from "../batch/batch.model.js";
 import type { HarvestAssistantInput } from "./ai.validation.js";
 
 const MAX_CONTEXT_BATCHES = 25;
+
+const getErrorStatus = (error: unknown): number | undefined => {
+  if (error instanceof ApiError) return error.status;
+  if (typeof error === "object" && error !== null) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number") return status;
+  }
+  return undefined;
+};
+
+const toAppError = (error: unknown): AppError => {
+  const status = getErrorStatus(error);
+  const rawMessage =
+    error instanceof Error ? error.message : "AI request failed";
+  const lowered = rawMessage.toLowerCase();
+
+  if (
+    status === 429 ||
+    lowered.includes("quota") ||
+    lowered.includes("rate limit") ||
+    lowered.includes("too many requests")
+  ) {
+    return new AppError(429, "AI service is busy. Please try again shortly.");
+  }
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    lowered.includes("api key") ||
+    lowered.includes("unauthorized") ||
+    lowered.includes("permission")
+  ) {
+    return new AppError(502, "AI service is not configured correctly");
+  }
+
+  if (
+    status === 404 ||
+    lowered.includes("not found") ||
+    lowered.includes("not supported") ||
+    lowered.includes("deprecated") ||
+    lowered.includes("unsupported")
+  ) {
+    return new AppError(
+      502,
+      `AI model "${GEMINI_MODEL}" is unavailable. Check GEMINI_MODEL.`,
+    );
+  }
+
+  if (
+    status === 408 ||
+    status === 504 ||
+    lowered.includes("timeout") ||
+    lowered.includes("timed out")
+  ) {
+    return new AppError(504, "AI service timed out. Please try again.");
+  }
+
+  if (status !== undefined && status >= 500) {
+    return new AppError(
+      502,
+      "AI service is temporarily unavailable. Please try again.",
+    );
+  }
+
+  return new AppError(502, "AI service is unavailable right now");
+};
 
 type BatchContext = {
   _id: unknown;
@@ -91,21 +158,14 @@ export const askHarvestAssistant = async (
     });
     text = (response.text || "").trim();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "AI request failed";
-    console.error(`[ai] Gemini request failed (model=${GEMINI_MODEL}):`, message);
-    const lowered = message.toLowerCase();
+    console.error("[ai] Gemini request failed", {
+      model: GEMINI_MODEL,
+      name: error instanceof Error ? error.name : typeof error,
+      status: getErrorStatus(error),
+      message: error instanceof Error ? error.message : String(error),
+    });
 
-    if (lowered.includes("api key") || lowered.includes("unauthorized") || lowered.includes("permission")) {
-      throw new AppError(502, "AI service is not configured correctly");
-    }
-    if (lowered.includes("quota") || lowered.includes("rate") || lowered.includes("429")) {
-      throw new AppError(429, "AI service is busy. Please try again shortly.");
-    }
-    if (lowered.includes("timeout") || lowered.includes("timed out")) {
-      throw new AppError(504, "AI service timed out. Please try again.");
-    }
-
-    throw new AppError(502, "AI service is unavailable right now");
+    throw toAppError(error);
   }
 
   if (!text) {

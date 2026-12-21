@@ -674,6 +674,16 @@ Purpose:
 - `message` is required, max 500 chars.
 - Gemini key is server-side only.
 
+**Errors**
+| HTTP | Message | Cause |
+| --- | --- | --- |
+| 429 | `AI service is busy. Please try again shortly.` | Gemini quota or rate limit |
+| 502 | `AI service is not configured correctly` | Missing/invalid API key or permission |
+| 502 | `AI model "<model>" is unavailable. Check GEMINI_MODEL.` | Model retired, unsupported, or not found |
+| 502 | `AI service is temporarily unavailable. Please try again.` | Gemini 5xx response |
+| 502 | `AI service is unavailable right now` | Other/unclassified request failure |
+| 504 | `AI service timed out. Please try again.` | Gemini timeout |
+
 ---
 
 ## 7) Frontend Integration Flows
