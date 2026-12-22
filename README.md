@@ -185,6 +185,10 @@ Authorization: Bearer <JWT_TOKEN>
 - `GET /api/users/me`
 - `PATCH /api/users/me`
 
+### Stats
+- `GET /api/operator/stats` (operator)
+- `GET /api/admin/stats` (admin)
+
 ### Admin
 - `GET /api/admin/users?role=`
 - `PATCH /api/admin/users/:id/verify`

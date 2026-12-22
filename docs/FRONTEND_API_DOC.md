@@ -686,6 +686,80 @@ Purpose:
 
 ---
 
+## 6.10 Stats & Aggregations
+
+Both endpoints use MongoDB aggregation pipelines and return only the authenticated role's allowed data.
+
+### GET `/api/operator/stats`
+- **Auth:** `Bearer JWT` (role `operator`)
+- **Purpose:** operator dashboard overview for the logged-in operator only
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Operator stats retrieved successfully",
+  "data": {
+    "totalBatches": 7,
+    "openBatches": 5,
+    "totalKgListed": 2150,
+    "totalKgSold": 380,
+    "availableKg": 1770,
+    "totalRevenue": 21450,
+    "paidPaymentsCount": 4
+  }
+}
+```
+
+### GET `/api/admin/stats`
+- **Auth:** `Bearer JWT` (role `admin`)
+- **Purpose:** platform overview plus chart-ready paid revenue aggregation
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Admin stats retrieved successfully",
+  "data": {
+    "users": {
+      "total": 9,
+      "buyers": 4,
+      "operators": 4,
+      "verifiedOperators": 3,
+      "pendingOperators": 1
+    },
+    "crops": { "total": 10, "active": 9 },
+    "batches": {
+      "total": 15,
+      "open": 10,
+      "dispatched": 2,
+      "delivered": 2,
+      "cancelled": 1
+    },
+    "payments": {
+      "totalPaidRevenue": 54050,
+      "paidPaymentsCount": 8
+    },
+    "chart": {
+      "revenueByCrop": [
+        { "label": "Banana", "value": 13500, "payments": 1 },
+        { "label": "Mango", "value": 14250, "payments": 2 }
+      ],
+      "revenueByMonth": [
+        { "label": "2026-12", "value": 54050, "payments": 8 }
+      ]
+    }
+  }
+}
+```
+
+**Notes**
+- Revenue uses only `payments.status === "PAID"`.
+- `revenueByCrop` is sorted highest revenue first and limited to 8 crops.
+- `revenueByMonth` is sorted oldest to newest for chart display.
+
+---
+
 ## 7) Frontend Integration Flows
 
 ## 7.1 Login (email/password) + token setup

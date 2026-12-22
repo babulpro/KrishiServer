@@ -10,6 +10,7 @@ import batchRoutes from "./modules/batch/batch.route.js";
 import cropRoutes from "./modules/crop/crop.route.js";
 import orderRoutes from "./modules/order/order.route.js";
 import { paymentRoutes, paymentWebhookRoutes } from "./modules/payment/payment.route.js";
+import { adminStatsRoutes, operatorStatsRoutes } from "./modules/stats/stats.route.js";
 import userRoutes from "./modules/user/user.route.js";
 import AppError from "./utils/AppError.js";
 
@@ -41,7 +42,9 @@ app.use("/api/payments", paymentWebhookRoutes);
 app.use(express.json());
 
 app.use("/api/users", userRoutes);
+app.use("/api/admin", adminStatsRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/operator", operatorStatsRoutes);
 app.use("/api/crops", cropRoutes);
 app.use("/api/batches", batchRoutes);
 app.use("/api/orders", orderRoutes);
