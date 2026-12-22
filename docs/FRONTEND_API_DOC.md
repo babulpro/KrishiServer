@@ -155,6 +155,9 @@ Common endpoints used by frontend (BetterAuth default behavior):
 - `POST /api/auth/sign-up/email`
 - `POST /api/auth/sign-in/email`
 - `POST /api/auth/sign-in/social`
+- `POST /api/auth/request-password-reset`
+- `GET /api/auth/reset-password/:token` (email link target; redirects to frontend with `?token=` or `?error=INVALID_TOKEN`)
+- `POST /api/auth/reset-password`
 - `GET /api/auth/get-session`
 - `POST /api/auth/sign-out`
 - `GET /api/auth/callback/google` (OAuth callback; browser redirect flow)
@@ -203,6 +206,36 @@ Notes:
 ```
 
 > BetterAuth social flow is redirect-based in browser. For frontend, prefer BetterAuth client SDK or follow BetterAuth redirect response.
+
+#### Example: Request password reset
+`POST /api/auth/request-password-reset`
+
+```json
+{
+  "email": "babul@example.com",
+  "redirectTo": "https://krishi-haat-phi.vercel.app/reset-password"
+}
+```
+
+- Always returns `200 { "status": true, "message": "..." }` for unknown emails too (no account enumeration).
+- If the email exists, the backend sends a Resend transactional email whose link (valid 30 minutes) redirects to `redirectTo` with `?token=<token>` or `?error=INVALID_TOKEN`.
+- `redirectTo` must be an origin listed in `CLIENT_URL`.
+- Requires `RESEND_API_KEY` on the backend (optional `EMAIL_FROM`; default `KrishiHaat <onboarding@resend.dev>` for Resend testing, which only delivers to the Resend account owner's address).
+
+#### Example: Confirm new password
+`POST /api/auth/reset-password`
+
+```json
+{
+  "token": "<token from redirect URL>",
+  "newPassword": "NewPass@123"
+}
+```
+
+- Success: `200 { "status": true }`.
+- Invalid/expired token: `400`.
+- Existing BetterAuth sessions are revoked after a successful password reset.
+- For Google-only accounts, resetting the password adds an email/password credential to the same user.
 
 ### B) App JWT endpoint (custom)
 

@@ -22,6 +22,7 @@ KrishiHaat is a role-based farm-to-home harvest pre-order platform backend. It p
 ## Core Features
 
 - BetterAuth email/password auth + Google social login (backend-handled)
+- Password reset via emailed token link (Resend API, 30-minute expiry, sessions revoked)
 - App JWT flow for protected APIs (`/api/auth-token`)
 - Role-based access control: `user`, `operator`, `admin`
 - Operator verification flow (admin verifies operators before batch management)
@@ -132,6 +133,12 @@ GOOGLE_CLIENT_SECRET=
 
 # Gemini (server-only)
 GEMINI_API_KEY=
+
+# Resend transactional email (password reset links)
+RESEND_API_KEY=
+# Optional. Defaults to "KrishiHaat <onboarding@resend.dev>" for Resend testing.
+# For real users, use a verified domain sender e.g. KrishiHaat <no-reply@yourdomain.com>
+EMAIL_FROM=
 ```
 
 ### Production (Vercel) frontend-related values
@@ -169,6 +176,7 @@ Authorization: Bearer <JWT_TOKEN>
 
 - Use `http://localhost:5000` (not `127.0.0.1`) for local cookie-based BetterAuth testing.
 - Google login is browser/OAuth redirect based (not a full Postman-only flow).
+- Password reset is browser-based: frontend calls `POST /api/auth/request-password-reset`, the email link redirects through `GET /api/auth/reset-password/:token` to the frontend `/reset-password?token=...`, then the frontend calls `POST /api/auth/reset-password`.
 - Admin users cannot self-register as admin. Promote a user manually in MongoDB (`role: "admin"`), then login and get a JWT.
 
 ## API Endpoints (Summary)

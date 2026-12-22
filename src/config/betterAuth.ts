@@ -2,6 +2,9 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient } from "mongodb";
 import { env } from "./env.js";
+import { sendPasswordResetEmail } from "../utils/email.js";
+
+const RESET_TOKEN_TTL_SECONDS = 30 * 60;
 
 if (!env.MONGODB_URI) {
   throw new Error("MONGODB_URI is missing in environment variables");
@@ -48,6 +51,16 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
+    resetPasswordTokenExpiresIn: RESET_TOKEN_TTL_SECONDS,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl: url,
+        expiresMinutes: Math.round(RESET_TOKEN_TTL_SECONDS / 60),
+      });
+    },
   },
 
   account: {
