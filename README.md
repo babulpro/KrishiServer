@@ -220,7 +220,7 @@ Authorization: Bearer <JWT_TOKEN>
 - `GET /api/payments/my` (buyer/user)
 
 ### AI (Gemini)
-- `POST /api/ai/harvest-assistant` (buyer/user)
+- `POST /api/ai/harvest-assistant` (user, operator, admin)
 
 ## Stripe Payment Flow
 

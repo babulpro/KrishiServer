@@ -637,7 +637,7 @@ Purpose:
 ## 6.9 AI (Gemini Harvest Assistant)
 
 ### POST `/api/ai/harvest-assistant`
-- **Auth:** `Bearer JWT` (role `user`)
+- **Auth:** `Bearer JWT` (any signed-in role: `user`, `operator`, or `admin`)
 - **Purpose:** ask harvest/batch recommendation questions; uses real open-batch DB data
 
 ```json
@@ -830,7 +830,7 @@ Authorization: Bearer {{token}}
 - **Order confirmation is webhook-driven.** After Stripe checkout, poll/refetch order status.
 - **Batch availability changes after successful payment** (atomic decrement).
 - `POST /api/orders` requires role `user` (buyer). Operator/admin tokens will be rejected by role guard.
-- `POST /api/ai/harvest-assistant` also requires role `user`.
+- `POST /api/ai/harvest-assistant` accepts any signed-in role (`user`, `operator`, `admin`); no token gets `401`.
 - Operator batch create/manage endpoints require operator role and (for most actions) verified operator status.
 - Delete batch is blocked when any order exists for that batch (history safety).
 

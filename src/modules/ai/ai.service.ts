@@ -127,7 +127,7 @@ export const askHarvestAssistant = async (
 
   const systemInstruction = [
     "You are KrishiHaat Harvest Assistant for a farm-to-home harvest pre-order platform in Bangladesh.",
-    "Help buyers choose suitable open harvest batches based only on the provided batch data.",
+    "Help buyers, operators and admins explore open harvest batches based only on the provided batch data.",
     "Rules:",
     "- Use only the provided batch data. Never invent batches, prices, availability, or locations.",
     "- If no batch matches, clearly say so and suggest closest available options from the data.",
@@ -141,7 +141,7 @@ export const askHarvestAssistant = async (
     "Available open batches (JSON):",
     JSON.stringify(context),
     "",
-    `Buyer question: ${payload.message}`,
+    `Question: ${payload.message}`,
   ].join("\n");
 
   const ai = getGeminiClient();
