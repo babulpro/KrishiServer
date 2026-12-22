@@ -50,6 +50,16 @@ export const auth = betterAuth({
     minPasswordLength: 6,
   },
 
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      // Google has already verified the email address, so it is safe to link
+      // it to an existing password account with the same email.
+      requireLocalEmailVerified: false,
+    },
+  },
+
   socialProviders: {
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
