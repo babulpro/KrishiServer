@@ -1,10 +1,11 @@
 import { Batch } from "../batch/batch.model.js";
 import { Crop } from "../crop/crop.model.js";
+import { Order } from "../order/order.model.js";
 import { Payment } from "../payment/payment.model.js";
 import { User } from "../user/user.model.js";
 
 export const getOperatorStats = async (operatorEmail: string) => {
-  const [batchStats, paymentStats] = await Promise.all([
+  const [batchStats, orderStats, paymentStats] = await Promise.all([
     Batch.aggregate([
       { $match: { operatorEmail } },
       {
@@ -15,8 +16,16 @@ export const getOperatorStats = async (operatorEmail: string) => {
             $sum: { $cond: [{ $eq: ["$status", "open"] }, 1, 0] },
           },
           totalKgListed: { $sum: "$totalKg" },
-          totalKgSold: { $sum: { $subtract: ["$totalKg", "$availableKg"] } },
           availableKg: { $sum: "$availableKg" },
+        },
+      },
+    ]),
+    Order.aggregate([
+      { $match: { operatorEmail, paymentStatus: "paid" } },
+      {
+        $group: {
+          _id: null,
+          totalKgSold: { $sum: "$quantityKg" },
         },
       },
     ]),
@@ -37,10 +46,10 @@ export const getOperatorStats = async (operatorEmail: string) => {
         totalBatches?: number;
         openBatches?: number;
         totalKgListed?: number;
-        totalKgSold?: number;
         availableKg?: number;
       }
     | undefined;
+  const orders = orderStats[0] as { totalKgSold?: number } | undefined;
   const payments = paymentStats[0] as
     | { totalRevenue?: number; paidPaymentsCount?: number }
     | undefined;
@@ -49,7 +58,7 @@ export const getOperatorStats = async (operatorEmail: string) => {
     totalBatches: batches?.totalBatches ?? 0,
     openBatches: batches?.openBatches ?? 0,
     totalKgListed: batches?.totalKgListed ?? 0,
-    totalKgSold: batches?.totalKgSold ?? 0,
+    totalKgSold: orders?.totalKgSold ?? 0,
     availableKg: batches?.availableKg ?? 0,
     totalRevenue: payments?.totalRevenue ?? 0,
     paidPaymentsCount: payments?.paidPaymentsCount ?? 0,
