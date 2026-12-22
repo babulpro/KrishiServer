@@ -424,6 +424,7 @@ Notes:
 {
   "cropId": "<cropObjectId>",
   "title": "Premium Mango Harvest",
+  "image": "https://res.cloudinary.com/<cloud>/image/upload/v1/krishi-haat/batches/mango.jpg",
   "pricePerKg": 120,
   "minOrderKg": 5,
   "totalKg": 100,
@@ -437,6 +438,7 @@ Notes:
 ```
 
 **Notes**
+- `image` is optional and must be a valid URL (frontend uploads to Cloudinary unsigned preset and sends the returned `secure_url`).
 - `availableKg` is set automatically to `totalKg` on create.
 - `minOrderKg` must be <= `totalKg`.
 
@@ -446,6 +448,7 @@ Notes:
 
 ```json
 {
+  "image": "https://res.cloudinary.com/<cloud>/image/upload/v1/krishi-haat/batches/mango-new.jpg",
   "pricePerKg": 130,
   "totalKg": 120,
   "deliveryWindow": "June 13-15",
@@ -460,6 +463,7 @@ Notes:
 - Only `open` batches can be edited.
 - `totalKg` cannot be less than already sold quantity.
 - `availableKg` is recalculated when `totalKg` changes.
+- `image`, when provided, must be a valid URL; omitting it keeps the current image.
 
 ### PATCH `/api/batches/:id/status` (Verified operator, owner)
 - **Auth:** `Bearer JWT` (verified operator/admin, owner)
