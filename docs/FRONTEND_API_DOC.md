@@ -677,6 +677,7 @@ Purpose:
 **Notes**
 - `message` is required, max 500 chars.
 - Gemini key is server-side only.
+- `suggestedBatches` contains only the batches the assistant actually recommended for the question (up to 3, best match first), mapped to real open batches. It is empty when nothing matches.
 
 **Errors**
 | HTTP | Message | Cause |
