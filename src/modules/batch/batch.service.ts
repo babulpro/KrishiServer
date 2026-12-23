@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 import AppError from "../../utils/AppError.js";
 import { Crop } from "../crop/crop.model.js";
 import { Order } from "../order/order.model.js";
+import {
+  FREE_ACTIVE_BATCH_LIMIT,
+  countActiveBatches,
+  isPremiumActive,
+} from "../subscription/subscription.service.js";
 import { User } from "../user/user.model.js";
 import { Batch } from "./batch.model.js";
 import type {
@@ -42,7 +47,9 @@ export const createBatch = async (
 
   const [crop, operator] = await Promise.all([
     Crop.findById(payload.cropId),
-    User.findOne({ email: operatorEmail }).select("name email farmName role isVerified"),
+    User.findOne({ email: operatorEmail }).select(
+      "name email farmName role isVerified premiumPlan premiumStatus stripeSubscriptionId premiumCurrentPeriodEnd"
+    ),
   ]);
 
   if (!crop) {
@@ -55,6 +62,16 @@ export const createBatch = async (
 
   if (!operator) {
     throw new AppError(404, "Operator not found");
+  }
+
+  if (!isPremiumActive(operator)) {
+    const activeBatchCount = await countActiveBatches(operatorEmail);
+    if (activeBatchCount >= FREE_ACTIVE_BATCH_LIMIT) {
+      throw new AppError(
+        403,
+        `Free plan allows up to ${FREE_ACTIVE_BATCH_LIMIT} active batches. Upgrade to Premium for unlimited batches.`
+      );
+    }
   }
 
   return Batch.create({

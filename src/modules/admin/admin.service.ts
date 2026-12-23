@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { env } from "../../config/env.js";
+import { getStripeClient } from "../../config/stripe.js";
 import AppError from "../../utils/AppError.js";
 import { Batch } from "../batch/batch.model.js";
 import { Order } from "../order/order.model.js";
@@ -10,7 +12,7 @@ import type {
 } from "./admin.validation.js";
 
 const safeUserFields =
-  "name email image role phone district address farmName isVerified createdAt updatedAt";
+  "name email image role phone district address farmName isVerified premiumPlan premiumStatus premiumCurrentPeriodEnd createdAt updatedAt";
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -122,6 +124,15 @@ export const deleteUserCascade = async (
       ? Batch.deleteMany({ _id: { $in: batchIds } })
       : Promise.resolve({ deletedCount: 0 }),
   ]);
+
+  // Stop any active Premium billing so a deleted operator is not charged again.
+  if (env.STRIPE_SECRET_KEY && user.stripeSubscriptionId) {
+    try {
+      await getStripeClient().subscriptions.cancel(user.stripeSubscriptionId);
+    } catch {
+      // Subscription may already be canceled in Stripe; deletion should still proceed.
+    }
+  }
 
   // Revoke BetterAuth login sessions and linked accounts (Google/credential).
   let deletedSessions = 0;

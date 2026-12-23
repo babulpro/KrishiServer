@@ -11,6 +11,7 @@ import cropRoutes from "./modules/crop/crop.route.js";
 import orderRoutes from "./modules/order/order.route.js";
 import { paymentRoutes, paymentWebhookRoutes } from "./modules/payment/payment.route.js";
 import { adminStatsRoutes, operatorStatsRoutes } from "./modules/stats/stats.route.js";
+import subscriptionRoutes from "./modules/subscription/subscription.route.js";
 import userRoutes from "./modules/user/user.route.js";
 import AppError from "./utils/AppError.js";
 
@@ -49,6 +50,7 @@ app.use("/api/crops", cropRoutes);
 app.use("/api/batches", batchRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/ai", aiRoutes);
 
 app.get("/api/health", (_req: Request, res: Response) => {

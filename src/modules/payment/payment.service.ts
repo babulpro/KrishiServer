@@ -6,6 +6,11 @@ import { Batch } from "../batch/batch.model.js";
 import { Order } from "../order/order.model.js";
 import { Payment } from "./payment.model.js";
 import type { ListPaymentsQuery } from "./payment.validation.js";
+import {
+  PREMIUM_SUBSCRIPTION_METADATA_TYPE,
+  handleSubscriptionCheckoutCompleted,
+  handleSubscriptionEvent,
+} from "../subscription/subscription.service.js";
 
 interface CreateCheckoutSessionInput {
   orderId: string;
@@ -264,10 +269,28 @@ export const handleStripeWebhook = async (
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    if (
+      session.metadata?.type === PREMIUM_SUBSCRIPTION_METADATA_TYPE ||
+      session.mode === "subscription"
+    ) {
+      return handleSubscriptionCheckoutCompleted(session);
+    }
+
     if (session.payment_status === "paid") {
       return handleCheckoutCompleted(session);
     }
     return { handled: true, ignored: "checkout_not_paid" as const };
+  }
+
+  if (
+    event.type === "customer.subscription.created" ||
+    event.type === "customer.subscription.updated" ||
+    event.type === "customer.subscription.deleted"
+  ) {
+    return handleSubscriptionEvent(
+      event.data.object as Stripe.Subscription
+    );
   }
 
   if (event.type === "checkout.session.expired") {

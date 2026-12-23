@@ -3,7 +3,7 @@ import { User } from "./user.model.js";
 import type { UpdateProfileInput } from "./user.validation.js";
 
 const safeUserFields =
-  "name email image role phone district address farmName isVerified createdAt updatedAt";
+  "name email image role phone district address farmName isVerified premiumPlan premiumStatus premiumCurrentPeriodEnd createdAt updatedAt";
 
 export const getMyProfile = async (email: string) => {
   const user = await User.findOne({ email }).select(safeUserFields);

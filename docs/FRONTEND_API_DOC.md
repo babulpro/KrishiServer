@@ -474,6 +474,8 @@ Notes:
 - `image` is optional and must be a valid URL (frontend uploads to Cloudinary unsigned preset and sends the returned `secure_url`).
 - `availableKg` is set automatically to `totalKg` on create.
 - `minOrderKg` must be <= `totalKg`.
+- **Free plan limit:** operators without an active Premium subscription can have at most **3 active batches** (statuses `open` and `dispatched`; `delivered` and `cancelled` do not count). Creating a 4th active batch returns `403` with `Free plan allows up to 3 active batches. Upgrade to Premium for unlimited batches.`
+- Active Premium operators (see Operator Premium Subscriptions) can create unlimited active batches.
 
 ### PATCH `/api/batches/:id` (Verified operator, owner, open batch only)
 - **Auth:** `Bearer JWT` (verified operator/admin, owner)
@@ -624,6 +626,79 @@ Purpose:
 - marks order/payment
 - decrements batch stock atomically (no oversell)
 - handles expired/failed/cancelled/idempotent cases
+- handles operator Premium subscription checkout (`customer.subscription.created/updated/deleted` events and subscription-mode `checkout.session.completed`). Deleted users' active subscriptions are cancelled automatically.
+
+---
+
+## 6.7.1 Operator Premium Subscriptions (Stripe recurring)
+
+Operators on the Free plan can keep up to **3 active batches** at a time (`open` + `dispatched`). Active Premium subscribers unlock unlimited active batches.
+
+Plans (recurring Stripe subscriptions, currency `bdt`):
+- **Monthly:** `৳299 / month`
+- **Yearly:** `৳2,999 / year`
+
+### GET `/api/subscriptions/status`
+- **Auth:** `Bearer JWT` (operator)
+- **Purpose:** current subscription state + batch usage + plan pricing. Also refreshes status from Stripe when a subscription exists.
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Subscription status retrieved successfully",
+  "data": {
+    "isPremium": false,
+    "plan": null,
+    "status": "inactive",
+    "currentPeriodEnd": null,
+    "activeBatchCount": 2,
+    "freeActiveBatchLimit": 3,
+    "activeBatchRemaining": 1,
+    "plans": {
+      "monthly": { "amount": 299, "currency": "bdt" },
+      "yearly": { "amount": 2999, "currency": "bdt" }
+    }
+  }
+}
+```
+- `activeBatchRemaining` is `null` for Premium (unlimited).
+- `plan` = `"monthly" | "yearly" | null`.
+- `status` = Stripe subscription status (e.g. `"active"`, `"trialing"`, `"past_due"`, `"canceled"`) or `"inactive"` when the user never subscribed.
+- `currentPeriodEnd` is the end of the current paid period (renews automatically).
+
+### POST `/api/subscriptions/checkout`
+- **Auth:** `Bearer JWT` (verified operator; unverified operators get `403`)
+- **Purpose:** creates a Stripe Checkout Session in `subscription` mode and returns the hosted checkout URL.
+
+```json
+{
+  "plan": "monthly"
+}
+```
+- `plan` = `"monthly" | "yearly"`.
+- If the operator already has an active Premium subscription: `400 You already have an active Premium subscription`.
+
+**Response 201**
+```json
+{
+  "success": true,
+  "message": "Premium checkout session created",
+  "data": {
+    "url": "https://checkout.stripe.com/c/pay/cs_...",
+    "sessionId": "cs_...",
+    "plan": "monthly",
+    "amount": 299,
+    "currency": "bdt"
+  }
+}
+```
+
+**Frontend flow**
+1. Call `POST /api/subscriptions/checkout` and redirect the browser to `data.url`.
+2. Stripe returns to `<CLIENT_URL>/dashboard/operator/premium?checkout=success&session_id=...` (or `?checkout=cancelled`).
+3. On success, poll `GET /api/subscriptions/status` until `isPremium` is `true` (webhook activates it asynchronously).
+4. Stripe webhook updates `premiumPlan`, `premiumStatus`, and `premiumCurrentPeriodEnd` on the user. Renewals/cancellations are reflected on the next status call even if a subscription webhook event is missed.
 
 ---
 
@@ -857,9 +932,10 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
 ## 7.4 Operator flow
 1. Login as operator
 2. Admin verifies operator (`isVerified=true`)
-3. Operator creates batches (`POST /api/batches`)
-4. Operator manages own batches (`/api/batches/my`, patch/status/delete)
-5. Operator views batch orders summary (`/api/batches/:id/orders`)
+3. Operator creates batches (`POST /api/batches`) — Free plan allows up to 3 active batches at a time
+4. When the Free limit is reached, upgrade via `POST /api/subscriptions/checkout` (`monthly` or `yearly`) and redirect to Stripe Checkout; poll `GET /api/subscriptions/status` until `isPremium=true`
+5. Operator manages own batches (`/api/batches/my`, patch/status/delete). Delivered/cancelled batches free a Free-plan slot
+6. Operator views batch orders summary (`/api/batches/:id/orders`)
 
 ## 7.5 Admin flow
 1. Login as admin
@@ -900,6 +976,7 @@ Authorization: Bearer {{token}}
 - `POST /api/orders` requires role `user` (buyer). Operator/admin tokens will be rejected by role guard.
 - `POST /api/ai/harvest-assistant` accepts any signed-in role (`user`, `operator`, `admin`); no token gets `401`.
 - Operator batch create/manage endpoints require operator role and (for most actions) verified operator status.
+- Operator Premium subscriptions are **recurring Stripe subscriptions**; `premiumStatus`/access depends on webhook updates and Stripe sync. Free operators are limited to 3 active batches (`open`/`dispatched`).
 - Delete batch is blocked when any order exists for that batch (history safety).
 
 ---

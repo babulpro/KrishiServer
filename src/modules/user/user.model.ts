@@ -2,6 +2,18 @@ import mongoose from "mongoose";
 
 export type UserRole = "user" | "operator" | "admin";
 
+export type SubscriptionPlan = "monthly" | "yearly";
+
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused";
+
 export interface IUser {
   name: string;
   email: string;
@@ -14,6 +26,12 @@ export interface IUser {
   address?: string;
   farmName?: string;
   isVerified: boolean;
+
+  premiumPlan?: SubscriptionPlan;
+  premiumStatus?: SubscriptionStatus;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  premiumCurrentPeriodEnd?: Date;
 
   createdAt?: Date;
   updatedAt?: Date;
@@ -36,6 +54,27 @@ const userSchema = new mongoose.Schema<IUser>(
     address: { type: String },
     farmName: { type: String },
     isVerified: { type: Boolean, default: false },
+
+    premiumPlan: {
+      type: String,
+      enum: ["monthly", "yearly"],
+    },
+    premiumStatus: {
+      type: String,
+      enum: [
+        "active",
+        "trialing",
+        "past_due",
+        "canceled",
+        "incomplete",
+        "incomplete_expired",
+        "unpaid",
+        "paused",
+      ],
+    },
+    stripeCustomerId: { type: String },
+    stripeSubscriptionId: { type: String },
+    premiumCurrentPeriodEnd: { type: Date },
   },
   {
     timestamps: true,
