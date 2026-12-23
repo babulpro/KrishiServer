@@ -209,40 +209,68 @@ export const askHarvestAssistant = async (
   ].join("\n");
 
   const ai = getGeminiClient();
+  const maxAttempts = 3;
 
   let rawText = "";
-  try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.4,
-        responseMimeType: "application/json",
-        responseJsonSchema: {
-          type: "object",
-          properties: {
-            reply: { type: "string" },
-            suggestedBatchIds: {
-              type: "array",
-              items: { type: "string" },
-            },
-          },
-          required: ["reply", "suggestedBatchIds"],
-          additionalProperties: false,
-        },
-      },
-    });
-    rawText = (response.text || "").trim();
-  } catch (error) {
-    console.error("[ai] Gemini request failed", {
-      model: GEMINI_MODEL,
-      name: error instanceof Error ? error.name : typeof error,
-      status: getErrorStatus(error),
-      message: error instanceof Error ? error.message : String(error),
-    });
+  let lastError: unknown = null;
 
-    throw toAppError(error);
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          temperature: 0.4,
+          responseMimeType: "application/json",
+          responseJsonSchema: {
+            type: "object",
+            properties: {
+              reply: { type: "string" },
+              suggestedBatchIds: {
+                type: "array",
+                items: { type: "string" },
+              },
+            },
+            required: ["reply", "suggestedBatchIds"],
+            additionalProperties: false,
+          },
+        },
+      });
+      rawText = (response.text || "").trim();
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      const status = getErrorStatus(error);
+      const retryable =
+        status === undefined ||
+        status === 408 ||
+        status === 429 ||
+        status >= 500;
+      const willRetry = retryable && attempt < maxAttempts;
+
+      console.error("[ai] Gemini request failed", {
+        model: GEMINI_MODEL,
+        attempt,
+        willRetry,
+        name: error instanceof Error ? error.name : typeof error,
+        status,
+        message: error instanceof Error ? error.message : String(error),
+      });
+
+      if (!willRetry) {
+        throw toAppError(error);
+      }
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, attempt === 1 ? 500 : 1200),
+      );
+    }
+  }
+
+  if (lastError) {
+    throw toAppError(lastError);
   }
 
   if (!rawText) {
