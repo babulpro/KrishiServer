@@ -784,9 +784,14 @@ Plans (recurring Stripe subscriptions, currency `bdt`):
 
 ```json
 {
-  "message": "I need 10 kg mango near Rajshahi this week"
+  "message": "I need 10 kg mango near Rajshahi this week",
+  "history": [
+    { "role": "user", "content": "Show me something fresh from Rajshahi" },
+    { "role": "assistant", "content": "Here are open Rajshahi batches..." }
+  ]
 }
 ```
+- `history` is optional (max 8 recent messages, oldest first). The frontend sends recent chat turns so follow-up questions keep context.
 
 **Response 200 (example shape)**
 ```json
@@ -818,6 +823,7 @@ Plans (recurring Stripe subscriptions, currency `bdt`):
 
 **Notes**
 - `message` is required, max 500 chars.
+- `history` is optional: array of `{ role: "user" | "assistant", content }` (max 8 items, each max 1000 chars).
 - Gemini key is server-side only.
 - `suggestedBatches` contains only the batches the assistant actually recommended for the question (up to 3, best match first), mapped to real open batches. It is empty when nothing matches.
 

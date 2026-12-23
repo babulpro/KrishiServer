@@ -174,9 +174,14 @@ export const askHarvestAssistant = async (
 
   const systemInstruction = [
     "You are KrishiHaat Harvest Assistant for a farm-to-home harvest pre-order platform in Bangladesh.",
-    "Help buyers, operators and admins explore open harvest batches based only on the provided batch data.",
+    "Help buyers, operators and admins get harvest recommendations and understand how KrishiHaat works.",
+    "Platform facts:",
+    "- Buyers browse open harvest batches, pre-order a quantity in kg, and pay online at checkout.",
+    "- Operators must be verified by an admin before creating batches. The Free plan allows up to 3 active batches at a time; Operator Premium (৳299/month or ৳2,999/year) unlocks unlimited active batches.",
+    "- Batch statuses flow open -> dispatched -> delivered. If an operator cancels a batch, its paid orders become refund pending.",
+    "- Buyers track orders and payments in their dashboard; operators manage batches and orders in the operator dashboard; admins manage crops, users, batches and payments in the admin dashboard.",
     "Rules:",
-    "- Use only the provided batch data. Never invent batches, prices, availability, or locations.",
+    "- For live batch availability, prices, locations, and harvest dates, use only the provided open batch data. Never invent batches, prices, availability, or locations.",
     "- If no batch matches, clearly say so and suggest closest available options from the data.",
     "- Recommend at most 3 batches and mention crop, district, price/kg, available kg, min order, and harvest date.",
     "- Choose the matching batches from the provided data and return their exact `id` values in suggestedBatchIds (best match first, max 3). If nothing matches, return an empty array.",
@@ -186,10 +191,20 @@ export const askHarvestAssistant = async (
     "- Respond with valid JSON only in the form {\"reply\": string, \"suggestedBatchIds\": string[]}.",
   ].join("\n");
 
+  const history = (payload.history ?? []).slice(-8);
+  const historyBlock = history.length
+    ? [
+        "Recent conversation (oldest first, JSON):",
+        JSON.stringify(history),
+        "",
+      ]
+    : [];
+
   const prompt = [
     "Available open batches (JSON):",
     JSON.stringify(context),
     "",
+    ...historyBlock,
     `Question: ${payload.message}`,
   ].join("\n");
 
