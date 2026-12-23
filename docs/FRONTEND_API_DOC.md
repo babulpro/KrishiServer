@@ -646,6 +646,40 @@ Purpose:
 **Notes**
 - Only users with role `operator` can be verified/unverified.
 
+### PATCH `/api/admin/users/:id/role`
+- **Auth:** `Bearer JWT` (admin)
+- **Purpose:** change a user's role
+
+```json
+{
+  "role": "user | operator | admin"
+}
+```
+
+**Notes**
+- Admin cannot change their own role.
+- Changing a user's role resets `isVerified` to `false`; newly promoted operators must be verified separately.
+
+### DELETE `/api/admin/users/:id`
+- **Auth:** `Bearer JWT` (admin)
+- **Purpose:** permanently delete a user and all related activity
+- **Cascade:** deletes the user's batches (matched by operator email), any orders they placed or that belong to their batches, related payment records, BetterAuth login sessions/accounts, and the user profile.
+- Admin cannot delete their own account.
+
+**Response data shape**
+```json
+{
+  "user": { "id": "...", "name": "...", "email": "...", "role": "operator" },
+  "deleted": {
+    "batches": 2,
+    "orders": 5,
+    "payments": 5,
+    "sessions": 3,
+    "accounts": 1
+  }
+}
+```
+
 ### GET `/api/admin/batches`
 - **Auth:** `Bearer JWT` (admin)
 - **Query (optional):** `status=open|dispatched|delivered|cancelled`
