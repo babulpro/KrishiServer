@@ -24,6 +24,7 @@ const envSchema = z.object({
   STRIPE_SUCCESS_URL: z.string().optional(),
   STRIPE_CANCEL_URL: z.string().optional(),
   STRIPE_CURRENCY: z.string().default("bdt"),
+  STRIPE_CHECKOUT_DISPLAY_NAME: z.string().default("KrishiHaat"),
 
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),

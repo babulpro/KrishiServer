@@ -318,6 +318,9 @@ export const createSubscriptionCheckout = async (
       ? { customer: user.stripeCustomerId }
       : { customer_email: user.email }),
     client_reference_id: String(user._id),
+    branding_settings: {
+      display_name: env.STRIPE_CHECKOUT_DISPLAY_NAME,
+    },
     success_url: `${returnUrl}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${returnUrl}?checkout=cancelled`,
     line_items: [

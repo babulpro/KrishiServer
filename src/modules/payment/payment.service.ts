@@ -45,6 +45,9 @@ export const createCheckoutSession = async (
     cancel_url: env.STRIPE_CANCEL_URL,
     customer_email: input.buyerEmail,
     client_reference_id: input.orderId,
+    branding_settings: {
+      display_name: env.STRIPE_CHECKOUT_DISPLAY_NAME,
+    },
     line_items: [
       {
         quantity: 1,
