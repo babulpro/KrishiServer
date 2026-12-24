@@ -5,7 +5,10 @@ import { env } from "../../config/env.js";
 import { Batch } from "../batch/batch.model.js";
 import { User } from "../user/user.model.js";
 import { Payment } from "../payment/payment.model.js";
-import { createCheckoutSession } from "../payment/payment.service.js";
+import {
+  createCheckoutSession,
+  getCheckoutSessionForPayment,
+} from "../payment/payment.service.js";
 import { Order } from "./order.model.js";
 import type { CreateOrderInput, ListMyOrdersQuery } from "./order.validation.js";
 
@@ -140,6 +143,101 @@ export const createOrderAndInitiatePayment = async (
 
     throw error;
   }
+};
+
+export const resumeOrderPayment = async (
+  buyerEmail: string,
+  orderId: string
+) => {
+  if (!mongoose.isValidObjectId(orderId)) {
+    throw new AppError(400, "Invalid order id");
+  }
+
+  const order = await Order.findOne({ _id: orderId, buyerEmail });
+  if (!order) {
+    throw new AppError(404, "Order not found");
+  }
+
+  if (order.paymentStatus === "paid") {
+    throw new AppError(409, "This order is already paid.");
+  }
+
+  if (order.paymentStatus === "refund_pending") {
+    throw new AppError(
+      400,
+      "This order is being refunded and cannot be paid."
+    );
+  }
+
+  if (order.status !== "pending" && order.status !== "failed") {
+    throw new AppError(400, "This order can no longer be paid.");
+  }
+
+  const batch = await Batch.findById(order.batchId);
+  if (!batch) {
+    throw new AppError(404, "The batch for this order is no longer available.");
+  }
+
+  if (batch.status !== "open") {
+    throw new AppError(400, "This batch is no longer open for pre-orders.");
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const harvestDay = new Date(batch.harvestDate);
+  harvestDay.setHours(0, 0, 0, 0);
+  if (harvestDay < today) {
+    throw new AppError(400, "Harvest date has passed for this batch.");
+  }
+
+  if (batch.availableKg < order.quantityKg) {
+    throw new AppError(
+      400,
+      "There is not enough stock left in this batch for this order."
+    );
+  }
+
+  const session = await getCheckoutSessionForPayment({
+    orderId: String(order._id),
+    tranId: order.tranId,
+    cropName: order.cropName,
+    batchTitle: order.batchTitle,
+    quantityKg: order.quantityKg,
+    totalAmount: order.totalAmount,
+    buyerEmail: order.buyerEmail,
+    existingSessionId: order.stripeSessionId,
+  });
+
+  if (!session.reused) {
+    order.stripeSessionId = session.sessionId;
+    order.status = "pending";
+    order.paymentStatus = "unpaid";
+    await order.save();
+
+    await Payment.findOneAndUpdate(
+      { tranId: order.tranId },
+      {
+        $set: {
+          orderId: order._id,
+          amount: order.totalAmount,
+          currency: env.STRIPE_CURRENCY || "bdt",
+          status: "INIT",
+          stripeSessionId: session.sessionId,
+          buyerEmail: order.buyerEmail,
+          operatorEmail: order.operatorEmail,
+          cropName: order.cropName,
+        },
+        $unset: { stripePaymentIntentId: "" },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  }
+
+  return {
+    order,
+    checkoutUrl: session.url,
+    sessionId: session.sessionId,
+  };
 };
 
 export const listMyOrders = async (

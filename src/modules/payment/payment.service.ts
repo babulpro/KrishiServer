@@ -78,6 +78,65 @@ export const createCheckoutSession = async (
   };
 };
 
+function isMissingStripeResource(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const stripeError = error as {
+    code?: string;
+    statusCode?: number;
+    raw?: { code?: string; statusCode?: number };
+  };
+  return (
+    stripeError.code === "resource_missing" ||
+    stripeError.raw?.code === "resource_missing" ||
+    stripeError.statusCode === 404 ||
+    stripeError.raw?.statusCode === 404
+  );
+}
+
+export const getCheckoutSessionForPayment = async (
+  input: CreateCheckoutSessionInput & { existingSessionId?: string }
+) => {
+  if (input.existingSessionId) {
+    const stripe = getStripeClient();
+    try {
+      const existing = await stripe.checkout.sessions.retrieve(
+        input.existingSessionId
+      );
+      if (existing.status === "open") {
+        if (!existing.url) {
+          throw new AppError(
+            502,
+            "Could not reopen secure payment for this order. Please try again."
+          );
+        }
+        return {
+          url: existing.url,
+          sessionId: existing.id,
+          reused: true as const,
+        };
+      }
+      if (existing.status === "complete") {
+        if (existing.payment_status === "paid") {
+          throw new AppError(
+            409,
+            "This order is already paid. Please refresh your orders."
+          );
+        }
+        throw new AppError(
+          409,
+          "Your payment is still being processed. Please refresh your orders in a moment."
+        );
+      }
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      if (!isMissingStripeResource(error)) throw error;
+    }
+  }
+
+  const session = await createCheckoutSession(input);
+  return { ...session, reused: false as const };
+};
+
 const getSessionPaymentIntentId = (
   session: Stripe.Checkout.Session
 ): string | undefined => {
@@ -118,6 +177,10 @@ const handleCheckoutCompleted = async (session: Stripe.Checkout.Session) => {
   const order = await Order.findOne({ tranId });
   if (!order) {
     return { handled: false, reason: "order_not_found" as const };
+  }
+
+  if (order.stripeSessionId && order.stripeSessionId !== session.id) {
+    return { handled: true, ignored: "stale_session" as const, tranId };
   }
 
   const paymentIntentId = getSessionPaymentIntentId(session);
@@ -221,6 +284,10 @@ const handleCheckoutNotCompleted = async (
 
   const order = await Order.findOne({ tranId });
   if (!order) return { handled: false, reason: "order_not_found" as const };
+
+  if (order.stripeSessionId && order.stripeSessionId !== session.id) {
+    return { handled: true, ignored: "stale_session" as const, tranId };
+  }
 
   if (
     order.paymentStatus === "paid" ||

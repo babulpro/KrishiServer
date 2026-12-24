@@ -584,6 +584,29 @@ All other transitions are rejected.
 **Example**
 `GET /api/orders/my?status=confirmed`
 
+### POST `/api/orders/:id/pay` (Resume payment for an unpaid order)
+- **Auth:** `Bearer JWT` (role `user`, order owner only)
+- **Purpose:** returns a secure checkout URL to finish paying an existing unpaid order
+- **Behavior:**
+  - Reuses the current Stripe Checkout Session while it is still open
+  - Creates a fresh session if the previous one expired
+  - Rejects orders that are already paid, refunding, or no longer payable
+  - Re-checks that the batch is open, harvest has not passed, and stock is still available
+- **Response 200**
+```json
+{
+  "success": true,
+  "message": "Secure payment started",
+  "data": {
+    "order": { "_id": "...", "status": "pending", "paymentStatus": "unpaid" },
+    "checkoutUrl": "https://checkout.stripe.com/...",
+    "sessionId": "cs_..."
+  }
+}
+```
+
+**Frontend next step:** redirect the buyer to `data.checkoutUrl`.
+
 ---
 
 ## 6.7 Payments (Stripe)
@@ -932,7 +955,8 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
 2. Show batch details: `GET /api/batches/:id`
 3. Place order: `POST /api/orders` (Bearer JWT)
 4. Redirect browser to `checkoutUrl`
-5. After Stripe redirect back to frontend success/cancel page:
+5. If checkout is not completed, `GET /api/orders/my` returns the order with `paymentStatus: "unpaid"`; resume payment with `POST /api/orders/:id/pay` and redirect to its `checkoutUrl`
+6. After Stripe redirect back to frontend success/cancel page:
    - show pending/confirmed status by calling `GET /api/orders/my`
    - webhook (server-side) is the source of truth for confirmation
 

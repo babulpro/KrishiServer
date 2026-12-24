@@ -5,6 +5,7 @@ import sendResponse from "../../utils/sendResponse.js";
 import {
   createOrderAndInitiatePayment,
   listMyOrders,
+  resumeOrderPayment,
 } from "./order.service.js";
 import {
   createOrderSchema,
@@ -23,6 +24,20 @@ export const createOrder: RequestHandler = catchAsync(async (req, res) => {
   sendResponse(res, {
     statusCode: 201,
     message: "Order created and Stripe checkout initiated",
+    data: result,
+  });
+});
+
+export const payOrder: RequestHandler = catchAsync(async (req, res) => {
+  const email = req.user?.email;
+  if (!email) {
+    throw new AppError(401, "Unauthorized: login required");
+  }
+
+  const result = await resumeOrderPayment(email, String(req.params.id ?? ""));
+
+  sendResponse(res, {
+    message: "Secure payment started",
     data: result,
   });
 });
