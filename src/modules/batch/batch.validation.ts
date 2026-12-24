@@ -36,6 +36,11 @@ export const listBatchesQuerySchema = z.object({
     .trim()
     .optional()
     .transform((v) => (v ? v : undefined)),
+  cropId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/, "Invalid cropId")
+    .optional(),
   category: z.enum(CROP_CATEGORIES).optional(),
   district: z
     .string()

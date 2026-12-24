@@ -398,6 +398,7 @@ Notes:
 - **Auth:** none
 - **Query params (optional):**
   - `search` (matches title/cropName)
+  - `cropId` (exact crop ObjectId filter, e.g. for similar batches)
   - `category`
   - `district`
   - `sort` = `price-asc` | `price-desc` | `harvest-soonest`

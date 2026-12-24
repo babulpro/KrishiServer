@@ -75,6 +75,8 @@ const batchSchema = new mongoose.Schema<IBatch>(
   }
 );
 
+batchSchema.index({ status: 1, cropId: 1, harvestDate: 1 });
+
 export const Batch =
   (mongoose.models.Batch as mongoose.Model<IBatch>) ||
   mongoose.model<IBatch>("Batch", batchSchema);

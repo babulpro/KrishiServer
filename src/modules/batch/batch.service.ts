@@ -105,6 +105,10 @@ export const listPublicBatches = async (query: ListBatchesQuery) => {
     filter.category = query.category;
   }
 
+  if (query.cropId) {
+    filter.cropId = new mongoose.Types.ObjectId(query.cropId);
+  }
+
   if (query.district) {
     filter["location.district"] = new RegExp(`^${escapeRegex(query.district)}$`, "i");
   }
