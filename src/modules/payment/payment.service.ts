@@ -10,6 +10,7 @@ import {
   PREMIUM_SUBSCRIPTION_METADATA_TYPE,
   handleSubscriptionCheckoutCompleted,
   handleSubscriptionEvent,
+  handleSubscriptionInvoicePaid,
 } from "../subscription/subscription.service.js";
 
 interface CreateCheckoutSessionInput {
@@ -161,7 +162,7 @@ const upsertPaymentRecord = async (params: {
 }) => {
   await Payment.findOneAndUpdate(
     { tranId: params.tranId },
-    { $set: params },
+    { $set: { type: "order", ...params } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 };
@@ -363,6 +364,13 @@ export const handleStripeWebhook = async (
     );
   }
 
+  if (
+    event.type === "invoice.paid" ||
+    event.type === "invoice.payment_succeeded"
+  ) {
+    return handleSubscriptionInvoicePaid(event.data.object as Stripe.Invoice);
+  }
+
   if (event.type === "checkout.session.expired") {
     return handleCheckoutNotCompleted(
       event.data.object as Stripe.Checkout.Session,
@@ -384,10 +392,15 @@ export const listMyPayments = async (
   buyerEmail: string,
   query: ListPaymentsQuery
 ) => {
-  const filter: Record<string, unknown> = { buyerEmail };
+  const filter: Record<string, unknown> = {
+    buyerEmail,
+    type: { $ne: "subscription" },
+  };
   if (query.status) filter.status = query.status;
   return Payment.find(filter).sort({ createdAt: -1 });
 };
+
+const isSubscriptionType = { $eq: ["$type", "subscription"] };
 
 export const listAdminPayments = async (query: ListPaymentsQuery) => {
   const filter: Record<string, unknown> = {};
@@ -397,17 +410,48 @@ export const listAdminPayments = async (query: ListPaymentsQuery) => {
     Payment.find(filter).sort({ createdAt: -1 }),
     Payment.aggregate([
       { $match: { status: "PAID" } },
-      { $group: { _id: null, totalRevenue: { $sum: "$amount" }, count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: null,
+          totalPaidRevenue: { $sum: "$amount" },
+          paidPaymentsCount: { $sum: 1 },
+          orderRevenue: {
+            $sum: { $cond: [isSubscriptionType, 0, "$amount"] },
+          },
+          orderPaymentsCount: {
+            $sum: { $cond: [isSubscriptionType, 0, 1] },
+          },
+          subscriptionRevenue: {
+            $sum: { $cond: [isSubscriptionType, "$amount", 0] },
+          },
+          subscriptionPaymentsCount: {
+            $sum: { $cond: [isSubscriptionType, 1, 0] },
+          },
+        },
+      },
     ]),
   ]);
 
-  const summary = totals[0] as { totalRevenue?: number; count?: number } | undefined;
+  const summary = totals[0] as
+    | {
+        totalPaidRevenue?: number;
+        paidPaymentsCount?: number;
+        orderRevenue?: number;
+        orderPaymentsCount?: number;
+        subscriptionRevenue?: number;
+        subscriptionPaymentsCount?: number;
+      }
+    | undefined;
 
   return {
     payments,
     summary: {
-      totalPaidRevenue: summary?.totalRevenue ?? 0,
-      paidPaymentsCount: summary?.count ?? 0,
+      totalPaidRevenue: summary?.totalPaidRevenue ?? 0,
+      paidPaymentsCount: summary?.paidPaymentsCount ?? 0,
+      orderRevenue: summary?.orderRevenue ?? 0,
+      orderPaymentsCount: summary?.orderPaymentsCount ?? 0,
+      subscriptionRevenue: summary?.subscriptionRevenue ?? 0,
+      subscriptionPaymentsCount: summary?.subscriptionPaymentsCount ?? 0,
     },
   };
 };

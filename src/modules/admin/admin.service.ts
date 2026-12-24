@@ -118,7 +118,10 @@ export const deleteUserCascade = async (
 
   // Delete child records first so a failure never leaves orphaned activity.
   const [paymentsResult, ordersResult, batchesResult] = await Promise.all([
-    Payment.deleteMany({ $or: paymentFilterOr }),
+    Payment.deleteMany({
+      $or: paymentFilterOr,
+      type: { $ne: "subscription" },
+    }),
     Order.deleteMany({ $or: orderFilterOr }),
     batchIds.length > 0
       ? Batch.deleteMany({ _id: { $in: batchIds } })

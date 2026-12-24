@@ -624,6 +624,7 @@ All other transitions are rejected.
     "payments": [
       {
         "_id": "...",
+        "type": "order",
         "orderId": "...",
         "tranId": "KH-...",
         "amount": 1200,
@@ -651,6 +652,7 @@ Purpose:
 - decrements batch stock atomically (no oversell)
 - handles expired/failed/cancelled/idempotent cases
 - handles operator Premium subscription checkout (`customer.subscription.created/updated/deleted` events and subscription-mode `checkout.session.completed`). Deleted users' active subscriptions are cancelled automatically.
+- records paid operator Premium invoices (`invoice.paid` / `invoice.payment_succeeded`) as subscription payment records in the `payments` collection (`type: "subscription"`, `plan`, `stripeInvoiceId`, `stripeSubscriptionId`). Initial subscription checkout payments are recorded immediately from `checkout.session.completed`, using the invoice id when available, so receipt of `invoice.paid` is idempotent.
 
 ---
 
@@ -787,16 +789,53 @@ Plans (recurring Stripe subscriptions, currency `bdt`):
 - **Auth:** `Bearer JWT` (admin)
 - **Query (optional):** `status=INIT|PAID|FAILED|CANCELLED|REFUND_PENDING`
 
+Returns both buyer order payment records (`type: "order"`) and operator Premium subscription payment records (`type: "subscription"`), newest first. Subscription records include `plan` (`monthly`/`yearly`) and have `operatorEmail` set to the subscribing operator; `cropName` is a display label such as `Operator Premium (Yearly)`. Legacy order records without `type` are treated as orders.
+
 **Response data shape**
 ```json
 {
-  "payments": [ /* payment records */ ],
+  "payments": [
+    {
+      "_id": "...",
+      "type": "order",
+      "orderId": "...",
+      "tranId": "KH-...",
+      "amount": 460,
+      "currency": "bdt",
+      "status": "PAID",
+      "buyerEmail": "buyer@example.com",
+      "operatorEmail": "operator@example.com",
+      "cropName": "Milk",
+      "createdAt": "..."
+    },
+    {
+      "_id": "...",
+      "type": "subscription",
+      "tranId": "SUB-in_...",
+      "amount": 2999,
+      "currency": "bdt",
+      "status": "PAID",
+      "plan": "yearly",
+      "stripeInvoiceId": "in_...",
+      "stripeSubscriptionId": "sub_...",
+      "buyerEmail": "operator@example.com",
+      "operatorEmail": "operator@example.com",
+      "cropName": "Operator Premium (Yearly)",
+      "createdAt": "..."
+    }
+  ],
   "summary": {
-    "totalPaidRevenue": 12000,
-    "paidPaymentsCount": 8
+    "totalPaidRevenue": 3459,
+    "paidPaymentsCount": 2,
+    "orderRevenue": 460,
+    "orderPaymentsCount": 1,
+    "subscriptionRevenue": 2999,
+    "subscriptionPaymentsCount": 1
   }
 }
 ```
+- `totalPaidRevenue` and `paidPaymentsCount` combine paid order and subscription payments.
+- `orderRevenue` / `orderPaymentsCount` and `subscriptionRevenue` / `subscriptionPaymentsCount` provide the split for admin revenue cards.
 
 ---
 
@@ -915,12 +954,17 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
     },
     "payments": {
       "totalPaidRevenue": 54050,
-      "paidPaymentsCount": 8
+      "paidPaymentsCount": 8,
+      "orderRevenue": 51051,
+      "orderPaymentsCount": 7,
+      "subscriptionRevenue": 2999,
+      "subscriptionPaymentsCount": 1
     },
     "chart": {
       "revenueByCrop": [
-        { "label": "Banana", "value": 13500, "payments": 1 },
-        { "label": "Mango", "value": 14250, "payments": 2 }
+        { "label": "Operator Premium", "value": 2999, "payments": 1 },
+        { "label": "Mango", "value": 14250, "payments": 2 },
+        { "label": "Banana", "value": 13500, "payments": 1 }
       ],
       "revenueByMonth": [
         { "label": "2026-12", "value": 54050, "payments": 8 }
@@ -931,9 +975,10 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
 ```
 
 **Notes**
-- Revenue uses only `payments.status === "PAID"`.
-- `revenueByCrop` is sorted highest revenue first and limited to 8 crops.
-- `revenueByMonth` is sorted oldest to newest for chart display.
+- Revenue uses only `payments.status === "PAID"` and includes both harvest order payments and operator Premium subscription payments.
+- `payments.orderRevenue` / `payments.orderPaymentsCount` cover harvest orders; `payments.subscriptionRevenue` / `payments.subscriptionPaymentsCount` cover operator subscriptions.
+- `revenueByCrop` aggregates order payments by crop and groups subscription payments under the `Operator Premium` label, sorted highest revenue first and limited to 8 sources.
+- `revenueByMonth` combines order and subscription revenue, sorted oldest to newest for chart display.
 
 ---
 

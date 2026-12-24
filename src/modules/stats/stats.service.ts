@@ -30,7 +30,13 @@ export const getOperatorStats = async (operatorEmail: string) => {
       },
     ]),
     Payment.aggregate([
-      { $match: { operatorEmail, status: "PAID" } },
+      {
+        $match: {
+          operatorEmail,
+          status: "PAID",
+          type: { $ne: "subscription" },
+        },
+      },
       {
         $group: {
           _id: null,
@@ -134,6 +140,26 @@ export const getAdminStats = async () => {
             _id: null,
             totalPaidRevenue: { $sum: "$amount" },
             paidPaymentsCount: { $sum: 1 },
+            orderRevenue: {
+              $sum: {
+                $cond: [{ $eq: ["$type", "subscription"] }, 0, "$amount"],
+              },
+            },
+            orderPaymentsCount: {
+              $sum: {
+                $cond: [{ $eq: ["$type", "subscription"] }, 0, 1],
+              },
+            },
+            subscriptionRevenue: {
+              $sum: {
+                $cond: [{ $eq: ["$type", "subscription"] }, "$amount", 0],
+              },
+            },
+            subscriptionPaymentsCount: {
+              $sum: {
+                $cond: [{ $eq: ["$type", "subscription"] }, 1, 0],
+              },
+            },
           },
         },
       ]),
@@ -141,7 +167,13 @@ export const getAdminStats = async () => {
         { $match: { status: "PAID" } },
         {
           $group: {
-            _id: "$cropName",
+            _id: {
+              $cond: [
+                { $eq: ["$type", "subscription"] },
+                "Operator Premium",
+                "$cropName",
+              ],
+            },
             value: { $sum: "$amount" },
             payments: { $sum: 1 },
           },
@@ -179,7 +211,14 @@ export const getAdminStats = async () => {
     | { totalCrops?: number; activeCrops?: number }
     | undefined;
   const payments = paymentStats[0] as
-    | { totalPaidRevenue?: number; paidPaymentsCount?: number }
+    | {
+        totalPaidRevenue?: number;
+        paidPaymentsCount?: number;
+        orderRevenue?: number;
+        orderPaymentsCount?: number;
+        subscriptionRevenue?: number;
+        subscriptionPaymentsCount?: number;
+      }
     | undefined;
 
   const batchCounts = batchStats.reduce<Record<string, number>>(
@@ -215,6 +254,10 @@ export const getAdminStats = async () => {
     payments: {
       totalPaidRevenue: payments?.totalPaidRevenue ?? 0,
       paidPaymentsCount: payments?.paidPaymentsCount ?? 0,
+      orderRevenue: payments?.orderRevenue ?? 0,
+      orderPaymentsCount: payments?.orderPaymentsCount ?? 0,
+      subscriptionRevenue: payments?.subscriptionRevenue ?? 0,
+      subscriptionPaymentsCount: payments?.subscriptionPaymentsCount ?? 0,
     },
     chart: {
       revenueByCrop,

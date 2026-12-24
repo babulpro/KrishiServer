@@ -10,14 +10,21 @@ export const PAYMENT_RECORD_STATUSES = [
 
 export type PaymentRecordStatus = (typeof PAYMENT_RECORD_STATUSES)[number];
 
+export const PAYMENT_RECORD_TYPES = ["order", "subscription"] as const;
+export type PaymentRecordType = (typeof PAYMENT_RECORD_TYPES)[number];
+
 export interface IPayment {
-  orderId: mongoose.Types.ObjectId;
+  type?: PaymentRecordType;
+  orderId?: mongoose.Types.ObjectId;
   tranId: string;
   amount: number;
   currency: string;
   status: PaymentRecordStatus;
   stripeSessionId?: string;
   stripePaymentIntentId?: string;
+  stripeInvoiceId?: string;
+  stripeSubscriptionId?: string;
+  plan?: "monthly" | "yearly";
   buyerEmail: string;
   operatorEmail: string;
   cropName: string;
@@ -27,10 +34,15 @@ export interface IPayment {
 
 const paymentSchema = new mongoose.Schema<IPayment>(
   {
+    type: {
+      type: String,
+      enum: PAYMENT_RECORD_TYPES,
+      default: "order",
+    },
     orderId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Order",
-      required: true,
+      required: false,
     },
     tranId: { type: String, required: true, unique: true, trim: true },
     amount: { type: Number, required: true, min: 0 },
@@ -42,6 +54,9 @@ const paymentSchema = new mongoose.Schema<IPayment>(
     },
     stripeSessionId: { type: String, trim: true },
     stripePaymentIntentId: { type: String, trim: true },
+    stripeInvoiceId: { type: String, trim: true },
+    stripeSubscriptionId: { type: String, trim: true },
+    plan: { type: String, enum: ["monthly", "yearly"] },
     buyerEmail: { type: String, required: true, trim: true, lowercase: true },
     operatorEmail: {
       type: String,
