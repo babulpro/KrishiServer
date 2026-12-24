@@ -921,11 +921,47 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
     "totalKgListed": 2150,
     "totalKgSold": 380,
     "availableKg": 1770,
+    "totalOrders": 12,
+    "paidOrdersCount": 8,
+    "unpaidOrdersCount": 4,
+    "unpaidRevenue": 2400,
+    "refundPendingOrdersCount": 0,
     "totalRevenue": 21450,
     "paidPaymentsCount": 4
   }
 }
 ```
+- `totalRevenue` and `paidPaymentsCount` count only paid harvest order payments for this operator; operator Premium subscription payments are excluded from operator sales revenue.
+- `totalOrders`, `paidOrdersCount`, `unpaidOrdersCount`, and `unpaidRevenue` summarize all orders across the operator's batches.
+
+### GET `/api/operator/orders`
+- **Auth:** `Bearer JWT` (role `operator`)
+- **Purpose:** list all orders across the logged-in operator's batches, with payment summary for the operator dashboard
+- **Query (optional):** `paymentStatus=paid|unpaid|refund_pending`
+
+**Response 200**
+```json
+{
+  "success": true,
+  "message": "Operator orders retrieved successfully",
+  "data": {
+    "orders": [ /* operator's orders, newest first */ ],
+    "summary": {
+      "totalOrders": 12,
+      "paidOrdersCount": 8,
+      "paidRevenue": 21450,
+      "unpaidOrdersCount": 4,
+      "unpaidRevenue": 2400,
+      "refundPendingOrdersCount": 0,
+      "refundPendingRevenue": 0
+    }
+  }
+}
+```
+- `summary` always covers all orders for the operator, even when `paymentStatus` filters the returned `orders` list.
+- `paidRevenue` is the total amount of orders with `paymentStatus: "paid"`.
+- `unpaidRevenue` is the total amount of orders where payment is not done (`paymentStatus: "unpaid"`).
+- Orders with `paymentStatus: "refund_pending"` are reported separately and are not counted as paid or unpaid revenue.
 
 ### GET `/api/admin/stats`
 - **Auth:** `Bearer JWT` (role `admin`)
@@ -1011,7 +1047,7 @@ Both endpoints use MongoDB aggregation pipelines and return only the authenticat
 3. Operator creates batches (`POST /api/batches`) — Free plan allows up to 3 active batches at a time
 4. When the Free limit is reached, upgrade via `POST /api/subscriptions/checkout` (`monthly` or `yearly`) and redirect to Stripe Checkout; poll `GET /api/subscriptions/status` until `isPremium=true`
 5. Operator manages own batches (`/api/batches/my`, patch/status/delete). Delivered/cancelled batches free a Free-plan slot
-6. Operator views batch orders summary (`/api/batches/:id/orders`)
+6. Operator views batch orders summary (`/api/batches/:id/orders`) and the operator Payments & Orders page (`GET /api/operator/orders?paymentStatus=paid|unpaid|refund_pending`)
 
 ## 7.5 Admin flow
 1. Login as admin

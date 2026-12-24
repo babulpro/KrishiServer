@@ -10,7 +10,11 @@ import {
   getCheckoutSessionForPayment,
 } from "../payment/payment.service.js";
 import { Order } from "./order.model.js";
-import type { CreateOrderInput, ListMyOrdersQuery } from "./order.validation.js";
+import type {
+  CreateOrderInput,
+  ListMyOrdersQuery,
+  ListOperatorOrdersQuery,
+} from "./order.validation.js";
 
 const generateTranId = (): string => {
   return `KH-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
@@ -250,4 +254,91 @@ export const listMyOrders = async (
   }
 
   return Order.find(filter).sort({ createdAt: -1 });
+};
+
+export const listOperatorOrders = async (
+  operatorEmail: string,
+  query: ListOperatorOrdersQuery
+) => {
+  const owner = operatorEmail.trim().toLowerCase();
+  const filter: Record<string, unknown> = { operatorEmail: owner };
+  if (query.paymentStatus) {
+    filter.paymentStatus = query.paymentStatus;
+  }
+
+  const [orders, summaryAgg] = await Promise.all([
+    Order.find(filter).sort({ createdAt: -1 }),
+    Order.aggregate([
+      { $match: { operatorEmail: owner } },
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          paidOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$paymentStatus", "paid"] }, 1, 0] },
+          },
+          paidRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ["$paymentStatus", "paid"] },
+                "$totalAmount",
+                0,
+              ],
+            },
+          },
+          unpaidOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$paymentStatus", "unpaid"] }, 1, 0] },
+          },
+          unpaidRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ["$paymentStatus", "unpaid"] },
+                "$totalAmount",
+                0,
+              ],
+            },
+          },
+          refundPendingOrdersCount: {
+            $sum: {
+              $cond: [{ $eq: ["$paymentStatus", "refund_pending"] }, 1, 0],
+            },
+          },
+          refundPendingRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ["$paymentStatus", "refund_pending"] },
+                "$totalAmount",
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const summary = summaryAgg[0] as
+    | {
+        totalOrders?: number;
+        paidOrdersCount?: number;
+        paidRevenue?: number;
+        unpaidOrdersCount?: number;
+        unpaidRevenue?: number;
+        refundPendingOrdersCount?: number;
+        refundPendingRevenue?: number;
+      }
+    | undefined;
+
+  return {
+    orders,
+    summary: {
+      totalOrders: summary?.totalOrders ?? 0,
+      paidOrdersCount: summary?.paidOrdersCount ?? 0,
+      paidRevenue: summary?.paidRevenue ?? 0,
+      unpaidOrdersCount: summary?.unpaidOrdersCount ?? 0,
+      unpaidRevenue: summary?.unpaidRevenue ?? 0,
+      refundPendingOrdersCount: summary?.refundPendingOrdersCount ?? 0,
+      refundPendingRevenue: summary?.refundPendingRevenue ?? 0,
+    },
+  };
 };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_STATUSES } from "./order.model.js";
+import { ORDER_STATUSES, PAYMENT_STATUSES } from "./order.model.js";
 
 export const createOrderSchema = z
   .object({
@@ -14,5 +14,12 @@ export const listMyOrdersQuerySchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
 });
 
+export const listOperatorOrdersQuerySchema = z.object({
+  paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+});
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListMyOrdersQuery = z.infer<typeof listMyOrdersQuerySchema>;
+export type ListOperatorOrdersQuery = z.infer<
+  typeof listOperatorOrdersQuerySchema
+>;

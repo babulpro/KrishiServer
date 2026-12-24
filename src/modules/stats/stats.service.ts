@@ -5,9 +5,10 @@ import { Payment } from "../payment/payment.model.js";
 import { User } from "../user/user.model.js";
 
 export const getOperatorStats = async (operatorEmail: string) => {
+  const owner = operatorEmail.trim().toLowerCase();
   const [batchStats, orderStats, paymentStats] = await Promise.all([
     Batch.aggregate([
-      { $match: { operatorEmail } },
+      { $match: { operatorEmail: owner } },
       {
         $group: {
           _id: null,
@@ -21,18 +22,47 @@ export const getOperatorStats = async (operatorEmail: string) => {
       },
     ]),
     Order.aggregate([
-      { $match: { operatorEmail, paymentStatus: "paid" } },
+      { $match: { operatorEmail: owner } },
       {
         $group: {
           _id: null,
-          totalKgSold: { $sum: "$quantityKg" },
+          totalOrders: { $sum: 1 },
+          totalKgSold: {
+            $sum: {
+              $cond: [
+                { $eq: ["$paymentStatus", "paid"] },
+                "$quantityKg",
+                0,
+              ],
+            },
+          },
+          paidOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$paymentStatus", "paid"] }, 1, 0] },
+          },
+          unpaidOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$paymentStatus", "unpaid"] }, 1, 0] },
+          },
+          unpaidRevenue: {
+            $sum: {
+              $cond: [
+                { $eq: ["$paymentStatus", "unpaid"] },
+                "$totalAmount",
+                0,
+              ],
+            },
+          },
+          refundPendingOrdersCount: {
+            $sum: {
+              $cond: [{ $eq: ["$paymentStatus", "refund_pending"] }, 1, 0],
+            },
+          },
         },
       },
     ]),
     Payment.aggregate([
       {
         $match: {
-          operatorEmail,
+          operatorEmail: owner,
           status: "PAID",
           type: { $ne: "subscription" },
         },
@@ -55,7 +85,16 @@ export const getOperatorStats = async (operatorEmail: string) => {
         availableKg?: number;
       }
     | undefined;
-  const orders = orderStats[0] as { totalKgSold?: number } | undefined;
+  const orders = orderStats[0] as
+    | {
+        totalOrders?: number;
+        totalKgSold?: number;
+        paidOrdersCount?: number;
+        unpaidOrdersCount?: number;
+        unpaidRevenue?: number;
+        refundPendingOrdersCount?: number;
+      }
+    | undefined;
   const payments = paymentStats[0] as
     | { totalRevenue?: number; paidPaymentsCount?: number }
     | undefined;
@@ -66,6 +105,11 @@ export const getOperatorStats = async (operatorEmail: string) => {
     totalKgListed: batches?.totalKgListed ?? 0,
     totalKgSold: orders?.totalKgSold ?? 0,
     availableKg: batches?.availableKg ?? 0,
+    totalOrders: orders?.totalOrders ?? 0,
+    paidOrdersCount: orders?.paidOrdersCount ?? 0,
+    unpaidOrdersCount: orders?.unpaidOrdersCount ?? 0,
+    unpaidRevenue: orders?.unpaidRevenue ?? 0,
+    refundPendingOrdersCount: orders?.refundPendingOrdersCount ?? 0,
     totalRevenue: payments?.totalRevenue ?? 0,
     paidPaymentsCount: payments?.paidPaymentsCount ?? 0,
   };

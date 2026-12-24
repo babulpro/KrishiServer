@@ -4,6 +4,7 @@ import { verifyOperator } from "../../middlewares/verifyOperator.js";
 import { verifyToken } from "../../middlewares/verifyToken.js";
 import {
   getAdminStatsHandler,
+  getOperatorOrdersHandler,
   getOperatorStatsHandler,
 } from "./stats.controller.js";
 
@@ -14,6 +15,13 @@ operatorStatsRoutes.get(
   verifyToken,
   verifyOperator,
   getOperatorStatsHandler,
+);
+
+operatorStatsRoutes.get(
+  "/orders",
+  verifyToken,
+  verifyOperator,
+  getOperatorOrdersHandler,
 );
 
 export const adminStatsRoutes = Router();
